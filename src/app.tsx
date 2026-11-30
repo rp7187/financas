@@ -9,6 +9,7 @@ import { Accounts } from "./components/accounts";
 import { Analyses } from "./components/analyses";
 import { Settings } from "./components/settings";
 import { TxnSheet, type TxnDraft } from "./components/txn-sheet";
+import { primeKeyboard } from "./components/sheet";
 import { AccountSheet, type AccountTarget } from "./components/account-sheet";
 import { CategorySheet } from "./components/category-sheet";
 import { PropertySheet } from "./components/property-sheet";
@@ -137,7 +138,7 @@ export function App() {
   const [month, setMonth] = useState(thisMonth());
   const [txnSheet, setTxnSheet] = useState<Item | TxnDraft | null>(null);
   const [txnKey, setTxnKey] = useState(0); // formulário novo a cada abertura (ex.: duplicar a partir de outro)
-  const openTxn = (x: Item | TxnDraft) => { setTxnKey((k) => k + 1); setTxnSheet(x); };
+  const openTxn = (x: Item | TxnDraft) => { if ("draft" in x) primeKeyboard(); setTxnKey((k) => k + 1); setTxnSheet(x); };
   const [accountSheet, setAccountSheet] = useState<AccountTarget | undefined>(undefined);
   const [categorySheet, setCategorySheet] = useState<Category | { type: Category["type"] } | null>(null);
   const [propertySheet, setPropertySheet] = useState<Property | null | undefined>(undefined);
