@@ -102,6 +102,7 @@ export function virtualTxn(r: Rule, month: string, onCard = false): Txn {
     ...(r.propertyId ? { propertyId: r.propertyId } : {}),
     ...(r.vehicleId ? { vehicleId: r.vehicleId } : {}),
     ...(r.noStats ? { noStats: true } : {}),
+    ...(r.tags?.length ? { tags: r.tags } : {}),
   };
 }
 
@@ -122,6 +123,13 @@ export function monthItems(d: Data, month: string): Item[] {
   const est = estimateFor(d, month);
   if (est.amount > 0) items.push({ txn: estimateTxn(month, est.amount), virtual: true, estimate: true });
   return items.sort((a, b) => a.txn.date.localeCompare(b.txn.date) || a.txn.description.localeCompare(b.txn.description, "pt-BR"));
+}
+
+/** Tags em uso (lançamentos, recorrentes e parcelados), das mais usadas para as menos. */
+export function allTags(d: Data): string[] {
+  const count = new Map<string, number>();
+  for (const r of [...d.txns, ...d.rules, ...d.plans]) for (const t of r.tags ?? []) count.set(t, (count.get(t) ?? 0) + 1);
+  return [...count.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "pt-BR")).map(([t]) => t);
 }
 
 /** Itens do mês para as análises (Painel e Relatórios): sem os marcados "fora das estatísticas". */

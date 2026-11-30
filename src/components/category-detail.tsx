@@ -1,3 +1,4 @@
+import { TagPills } from "./tag-input";
 import type { Store } from "../app";
 import { dayMonth, monthLong } from "../dates";
 import type { Data, Item } from "../engine";
@@ -71,14 +72,15 @@ export function CategoryDetail({ store, categoryId, propertyId, vehicleId, items
 }
 
 /** Etiquetas do imóvel e do veículo do lançamento (a do próprio detalhe aberto é omitida). */
-export function AssetTags({ data, t, skip }: { data: Data; t: { propertyId?: string; vehicleId?: string }; skip?: string }) {
+export function AssetTags({ data, t, skip }: { data: Data; t: { propertyId?: string; vehicleId?: string; tags?: string[] }; skip?: string }) {
   const p = t.propertyId && t.propertyId !== skip ? data.properties.find((x) => x.id === t.propertyId) : undefined;
   const v = t.vehicleId && t.vehicleId !== skip ? data.vehicles.find((x) => x.id === t.vehicleId) : undefined;
-  if (!p && !v) return null;
+  if (!p && !v && !t.tags?.length) return null;
   return (
     <span class="asset-tags">
       {p && <span class="pill prop">{PROPERTY_KIND[p.kind].emoji} {p.name}</span>}
       {v && <span class="pill prop">{VEHICLE_KIND[v.kind].emoji} {v.name}</span>}
+      <TagPills tags={t.tags} />
     </span>
   );
 }

@@ -2,7 +2,7 @@ import { useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
 import type { Store } from "../app";
 import { addMonths, dayMonth, monthDiff, monthLong, monthShort, thisMonth, todayISO } from "../dates";
-import { natureOf, statsItems, type Data, type Item, type Nature } from "../engine";
+import { allTags, natureOf, statsItems, type Data, type Item, type Nature } from "../engine";
 import { PROPERTY_KIND, VEHICLE_KIND, colorOf, money, signedMoney } from "../model";
 import { NATURE_LABEL } from "./charts";
 import { AccountBadge, Icon } from "./icons";
@@ -22,7 +22,7 @@ type Status = "all" | "done" | "planned";
 type Group = "category" | "month" | "account" | "property" | "vehicle" | "nature";
 export type Query = {
   from: string; to: string; flow: Flow; status: Status; text: string; estimate: boolean; group: Group;
-  cats: string[]; accs: string[]; props: string[]; vehs: string[]; natures: Nature[];
+  cats: string[]; accs: string[]; props: string[]; vehs: string[]; tags: string[]; natures: Nature[];
   /** mês em destaque dentro do período (tocar de novo desfaz) */
   focus?: string;
 };
@@ -39,7 +39,7 @@ const PRESETS: { id: string; label: string; range: () => [string, string] }[] = 
   { id: "12m", label: "Últimos 12 meses", range: () => [addMonths(cur(), -11), cur()] },
 ];
 
-const EMPTY: Omit<Query, "from" | "to"> = { flow: "expense", status: "all", text: "", estimate: true, group: "category", cats: [], accs: [], props: [], vehs: [], natures: [], focus: undefined };
+const EMPTY: Omit<Query, "from" | "to"> = { flow: "expense", status: "all", text: "", estimate: true, group: "category", cats: [], accs: [], props: [], vehs: [], tags: [], natures: [], focus: undefined };
 const fresh = (): Query => { const [from, to] = PRESETS[2].range(); return { ...EMPTY, from, to }; };
 let remembered: Query | null = null; // a consulta continua ao trocar de aba
 let rememberedHistory: Query[] = []; // passos anteriores (para "Voltar")
@@ -63,7 +63,7 @@ const rangeLabel = (from: string, to: string) => {
 export type Row = Item & { planned: boolean };
 /** Previsto = ainda não pago/recebido ou com data futura (recorrente no cartão já passou: conta como feito). */
 const isPlanned = (it: Item, today: string) => !it.txn.paid || it.txn.date > today;
-const filtersOn = (q: Query) => q.cats.length + q.accs.length + q.props.length + q.vehs.length > 0 || !!q.text.trim();
+const filtersOn = (q: Query) => q.cats.length + q.accs.length + q.props.length + q.vehs.length + q.tags.length > 0 || !!q.text.trim();
 
 /** Lançamentos da consulta no intervalo (inclusive). */
 export function runQuery(d: Data, q: Query, from = q.from, to = q.to): Row[] {
@@ -88,8 +88,9 @@ export function runQuery(d: Data, q: Query, from = q.from, to = q.to): Row[] {
       if (q.accs.length && !q.accs.includes(t.accountId)) continue;
       if (q.props.length && !q.props.includes(t.propertyId ?? "")) continue;
       if (q.vehs.length && !q.vehs.includes(t.vehicleId ?? "")) continue;
+      if (q.tags.length && !(t.tags?.length ? t.tags.some((g) => q.tags.includes(g)) : q.tags.includes(""))) continue;
       if (q.natures.length && !q.natures.includes(natureOf(t))) continue;
-      if (text && !norm(t.description).includes(text)) continue;
+      if (text && !norm(t.description).includes(text) && !(t.tags ?? []).some((g) => norm(g).includes(text.replace(/^#/, "")))) continue;
       out.push({ ...it, planned });
     }
   }
@@ -111,7 +112,7 @@ export function Reports({ store, top }: { store: Store; top?: ComponentChildren 
     const n = { ...q, ...p }; remembered = n; setQ(n); setLimit(60);
   };
   const back = () => { const prev = history[history.length - 1]; if (!prev) return; setHistory(history.slice(0, -1)); remembered = prev; setQ(prev); setLimit(60); };
-  const [pick, setPick] = useState<null | "flow" | "status" | "cats" | "accs" | "props" | "vehs" | "natures" | "period">(null);
+  const [pick, setPick] = useState<null | "flow" | "status" | "cats" | "accs" | "props" | "vehs" | "tags" | "natures" | "period">(null);
   const [limit, setLimit] = useState(60);
   const [msg, setMsg] = useState<string | null>(null);
 
@@ -195,13 +196,13 @@ export function Reports({ store, top }: { store: Store; top?: ComponentChildren 
   async function exportCsv() {
     const esc = (s: string) => (/[";\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
     const name = (id: string | undefined, l: { id: string; name: string }[]) => (id ? l.find((x) => x.id === id)?.name ?? "" : "");
-    const lines = [["Data", "Descrição", "Tipo", "Categoria", "Conta", "Imóvel", "Veículo", "Natureza", "Situação", "Valor"].join(";")];
+    const lines = [["Data", "Descrição", "Tipo", "Categoria", "Conta", "Imóvel", "Veículo", "Tags", "Natureza", "Situação", "Valor"].join(";")];
     for (const r of [...list].reverse()) {
       const t = r.txn;
       lines.push([
         t.date.split("-").reverse().join("/"), t.description, t.type === "income" ? "Receita" : "Despesa",
         r.estimate ? "(estimativa)" : name(t.categoryId, data.categories), name(t.accountId, data.accounts),
-        name(t.propertyId, data.properties), name(t.vehicleId, data.vehicles),
+        name(t.propertyId, data.properties), name(t.vehicleId, data.vehicles), (t.tags ?? []).join(", "),
         NATURE_LABEL[r.estimate ? "variable" : natureOf(t)], r.planned ? "Previsto" : "Realizado",
         (signed(r) / 100).toFixed(2).replace(".", ","),
       ].map((x) => esc(String(x))).join(";"));
@@ -218,6 +219,7 @@ export function Reports({ store, top }: { store: Store; top?: ComponentChildren 
     setMsg(`Arquivo ${file} gerado.`);
   }
 
+  const tagList = allTags(data);
   const chipLabel = (base: string, ids: string[], all: { id: string; name: string }[], none: string) =>
     !ids.length ? base : ids.length === 1 ? (ids[0] === "" ? none : all.find((x) => x.id === ids[0])?.name ?? base) : `${base} (${ids.length})`;
 
@@ -250,11 +252,12 @@ export function Reports({ store, top }: { store: Store; top?: ComponentChildren 
           <FilterChip on={q.accs.length > 0} onClick={() => setPick("accs")}>{chipLabel("Contas", q.accs, data.accounts, "—")}</FilterChip>
           <FilterChip on={q.props.length > 0} onClick={() => setPick("props")}>{chipLabel("Imóveis", q.props, data.properties, "Sem imóvel")}</FilterChip>
           <FilterChip on={q.vehs.length > 0} onClick={() => setPick("vehs")}>{chipLabel("Veículos", q.vehs, data.vehicles, "Sem veículo")}</FilterChip>
+          <FilterChip on={q.tags.length > 0} onClick={() => setPick("tags")}>{!q.tags.length ? "Tags" : q.tags.length === 1 ? (q.tags[0] ? `#${q.tags[0]}` : "Sem tag") : `Tags (${q.tags.length})`}</FilterChip>
           <FilterChip on={q.status !== "all"} onClick={() => setPick("status")}>{q.status === "all" ? "Situação" : STATUS_LABEL[q.status]}</FilterChip>
         </div>
         <label class="rep-search">
           <Icon name="search" />
-          <input type="search" value={q.text} placeholder="Buscar na descrição (ex.: gasolina)" onInput={(e) => { const v = e.currentTarget.value; set({ text: v }, !q.text && !!v); }} />
+          <input type="search" value={q.text} placeholder="Buscar na descrição ou tag (ex.: gasolina)" onInput={(e) => { const v = e.currentTarget.value; set({ text: v }, !q.text && !!v); }} />
         </label>
       </section>
 
@@ -270,6 +273,7 @@ export function Reports({ store, top }: { store: Store; top?: ComponentChildren 
             {q.accs.map((id) => <Token key={id} onRemove={() => set({ accs: q.accs.filter((x) => x !== id) })}>{data.accounts.find((a) => a.id === id)?.name ?? "?"}</Token>)}
             {q.props.map((id) => <Token key={id} onRemove={() => set({ props: q.props.filter((x) => x !== id) })}>{data.properties.find((p) => p.id === id)?.name ?? "Sem imóvel"}</Token>)}
             {q.vehs.map((id) => <Token key={id} onRemove={() => set({ vehs: q.vehs.filter((x) => x !== id) })}>{data.vehicles.find((v) => v.id === id)?.name ?? "Sem veículo"}</Token>)}
+            {q.tags.map((g) => <Token key={g || "none"} onRemove={() => set({ tags: q.tags.filter((x) => x !== g) })}>{g ? `#${g}` : "Sem tag"}</Token>)}
             {q.natures.map((k) => <Token key={k} onRemove={() => set({ natures: q.natures.filter((x) => x !== k) })}>{NATURE_LABEL[k]}</Token>)}
             {q.status !== "all" && <Token onRemove={() => set({ status: "all" })}>{STATUS_LABEL[q.status]}</Token>}
             {q.text.trim() && <Token onRemove={() => set({ text: "" })}>“{q.text.trim()}”</Token>}
@@ -397,6 +401,9 @@ export function Reports({ store, top }: { store: Store; top?: ComponentChildren 
         options={[...data.properties.map((p) => ({ id: p.id, label: p.name, icon: <span class={`avatar ${colorOf(p)}`}>{PROPERTY_KIND[p.kind].emoji}</span> })), { id: "", label: "Sem imóvel" }]} />}
       {pick === "vehs" && data.vehicles.length > 0 && <MultiSheet title="Veículos" value={q.vehs} onDone={(v) => { set({ vehs: v }); setPick(null); }} onClose={() => setPick(null)}
         options={[...data.vehicles.map((v) => ({ id: v.id, label: v.name, icon: <span class={`avatar ${colorOf(v)}`}>{VEHICLE_KIND[v.kind].emoji}</span> })), { id: "", label: "Sem veículo" }]} />}
+      {pick === "tags" && !tagList.length && <Sheet title="Tags" onClose={() => setPick(null)} onSubmit={(e) => { e.preventDefault(); setPick(null); }} actions={<button type="submit" class="btn primary">Ok</button>}><p class="muted">Nenhuma tag ainda. Adicione tags ao criar ou editar um lançamento (campo “Tags”) e elas aparecem aqui para filtrar.</p></Sheet>}
+      {pick === "tags" && tagList.length > 0 && <MultiSheet title="Tags" value={q.tags} onDone={(v) => { set({ tags: v }); setPick(null); }} onClose={() => setPick(null)}
+        options={[...tagList.map((g) => ({ id: g, label: `#${g}` })), { id: "", label: "Sem tag" }]} />}
       {pick === "natures" && <MultiSheet title="Natureza" value={q.natures} onDone={(v) => { set({ natures: v as Nature[] }); setPick(null); }} onClose={() => setPick(null)}
         options={(["fixed", "installment", "variable"] as Nature[]).map((k) => ({ id: k, label: NATURE_LABEL[k], icon: <i class={`sw ${k} rep-sw`} />, sub: k === "fixed" ? "recorrentes mensais" : k === "installment" ? "parcelamentos" : "lançamentos únicos" }))} />}
     </>

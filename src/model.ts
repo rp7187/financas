@@ -115,6 +115,7 @@ export type Txn = Base & {
   vehicleId?: string; // veículo associado (opcional)
   billFor?: string; // pagamento de fatura: "AAAA-MM" do vencimento da fatura paga (transferência para o cartão)
   noStats?: boolean; // fora das estatísticas (Painel e Relatórios); continua no saldo
+  tags?: string[]; // etiquetas livres (ex.: motivo); ausente = nenhuma
 };
 
 /** Recorrente mensal: gera um lançamento previsto por mês (sem gravar nada até ser confirmado/ajustado). */
@@ -131,6 +132,7 @@ export type Rule = Base & {
   propertyId?: string;
   vehicleId?: string;
   noStats?: boolean;
+  tags?: string[];
 };
 
 /** Parcelamento: total dividido em `count` parcelas mensais (cada parcela é um Txn com planId). */
@@ -148,6 +150,7 @@ export type Plan = Base & {
   propertyId?: string;
   vehicleId?: string;
   noStats?: boolean;
+  tags?: string[];
 };
 
 /** Veículo: para associar custos (opcional nas despesas), como os imóveis. */

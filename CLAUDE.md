@@ -31,6 +31,8 @@ Nenhuma versão nova pode perder ou tornar ilegível o que já foi gravado.
   guardam `propertyId` / `vehicleId` (opcionais). Versões antigas ignoram `t: "vehicle"` (o `isRec` filtra).
 - "Excluir das estatísticas" = `noStats: true` (opcional) em lançamento/recorrente/parcelado: some do Painel,
   Relatórios e custos de imóvel/veículo (`statsItems`) e da média de variáveis, mas continua no saldo e na aba Mês.
+- Tags = `tags?: string[]` (opcional) em lançamento/recorrente/parcelado (texto livre; `allTags` lista as usadas).
+  Busca da aba Mês e dos Relatórios encontra por tag; Relatórios têm filtro "Tags" ("" = sem tag).
 - Investimento = conta `kind: "investment"` ou `"savings"`: fica fora do "disponível" (saldo total, previsto,
   simulação); aporte/resgate = transferência. Saldo vem do `valuation` (um por conta por mês, id fixo
   `val:<conta>:<mês>`) + movimentos depois dele; rendimento = saldo − saldo anterior − aportes líquidos.

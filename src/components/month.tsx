@@ -1,3 +1,4 @@
+import { TagPills } from "./tag-input";
 import { useState } from "preact/hooks";
 import type { Store } from "../app";
 import { addMonths, dayLabel, dayMonth, monthLong, thisMonth, todayISO } from "../dates";
@@ -37,14 +38,14 @@ export function MonthView({ store }: { store: Store }) {
   const pendingBills = pendingExpItems.filter((it) => it.bill).length;
 
   // Filtro pelas caixas do topo: tocar em "Falta pagar" mostra só o que falta pagar etc.
-  // Busca: descrição, categoria, conta, imóvel ou veículo (sem acento e sem diferenciar maiúsculas)
+  // Busca: descrição, categoria, conta, imóvel, veículo ou tag (sem acento e sem diferenciar maiúsculas)
   const q = norm(text.trim());
   const matches = (it: Item) => {
     if (!q) return true;
     if (it.estimate) return false;
     const t = it.txn;
     const names = [t.description, data.categories.find((c) => c.id === t.categoryId)?.name, data.accounts.find((a) => a.id === t.accountId)?.name,
-      data.accounts.find((a) => a.id === t.toAccountId)?.name, data.properties.find((p) => p.id === t.propertyId)?.name, data.vehicles.find((v) => v.id === t.vehicleId)?.name];
+      data.accounts.find((a) => a.id === t.toAccountId)?.name, data.properties.find((p) => p.id === t.propertyId)?.name, data.vehicles.find((v) => v.id === t.vehicleId)?.name, ...(t.tags ?? []).flatMap((g) => [g, `#${g}`])];
     return names.some((n) => n && norm(n).includes(q));
   };
   const shown = items.filter((it) => matches(it)).filter(({ txn: t, bill, estimate }) =>
@@ -163,7 +164,7 @@ export function MonthView({ store }: { store: Store }) {
 
       <label class="rep-search month-search">
         <Icon name="search" />
-        <input type="search" value={text} placeholder="Buscar neste mês (descrição, categoria, conta…)" onInput={(e) => setText(e.currentTarget.value)} />
+        <input type="search" value={text} placeholder="Buscar neste mês (descrição, categoria, tag…)" onInput={(e) => setText(e.currentTarget.value)} />
       </label>
 
       {tot.overdue > 0 && view !== "toPay" && !q && (
@@ -280,7 +281,8 @@ function Row({ store, it, accountId, onToggle }: { store: Store; it: Item; accou
       <button type="button" class="row-main" onClick={open}>
         <span class="what">
           <span class="desc">{t.description}</span>
-          <span class="sub">{sub}{extra ? ` · ${extra}` : ""}{t.noStats ? " · fora das análises" : ""}</span>
+          <span class="sub">{sub}{extra ? ` · ${extra}` : ""}</span>
+          {(t.noStats || !!t.tags?.length) && <span class="row-tags">{t.noStats && <span class="pill">fora das análises</span>}<TagPills tags={t.tags} /></span>}
         </span>
         <span class="right">
           <span class={`amount num ${b ? "expense" : t.type}`}>{b ? "−" : sign}{money(t.amount)}</span>
