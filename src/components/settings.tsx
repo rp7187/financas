@@ -2,7 +2,7 @@ import { useEffect, useState } from "preact/hooks";
 import type { Store } from "../app";
 import { addMonths, thisMonth } from "../dates";
 import { requestPersist } from "../db";
-import { byProperty, byVehicle, monthItems } from "../engine";
+import { byProperty, byVehicle, statsItems } from "../engine";
 import { PROPERTY_KIND, VEHICLE_KIND, colorOf, isInvestment, isRec, money, type Flow } from "../model";
 import { Icon } from "./icons";
 import { FamilySync } from "./family-sync";
@@ -25,7 +25,7 @@ export function Settings({ store }: { store: Store }) {
   const cur = thisMonth();
   const year = new Map<string, number>();
   for (let i = 0; i < 12; i++) {
-    const its = monthItems(data, addMonths(cur, -i));
+    const its = statsItems(data, addMonths(cur, -i));
     for (const [id, v] of byProperty(its)) year.set(id, (year.get(id) ?? 0) + v);
     for (const [id, v] of byVehicle(its)) year.set(id, (year.get(id) ?? 0) + v);
   }

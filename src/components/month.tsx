@@ -280,7 +280,7 @@ function Row({ store, it, accountId, onToggle }: { store: Store; it: Item; accou
       <button type="button" class="row-main" onClick={open}>
         <span class="what">
           <span class="desc">{t.description}</span>
-          <span class="sub">{sub}{extra ? ` · ${extra}` : ""}</span>
+          <span class="sub">{sub}{extra ? ` · ${extra}` : ""}{t.noStats ? " · fora das análises" : ""}</span>
         </span>
         <span class="right">
           <span class={`amount num ${b ? "expense" : t.type}`}>{b ? "−" : sign}{money(t.amount)}</span>

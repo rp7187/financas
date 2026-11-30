@@ -2,7 +2,7 @@ import { useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
 import type { Store } from "../app";
 import { addMonths, monthDiff, monthLong, monthShort, thisMonth } from "../dates";
-import { balanceByMonth, byCategory, byProperty, byPurpose, byVehicle, expenseByNature, monthItems, monthTotals, type Item } from "../engine";
+import { balanceByMonth, byCategory, byProperty, byPurpose, byVehicle, expenseByNature, monthTotals, statsItems, type Item } from "../engine";
 import { PROPERTY_KIND, VEHICLE_KIND, colorOf, isInvestment, money, moneyCompact, reais, signedMoney } from "../model";
 import { FlowBalanceChart, NATURE_LABEL, NatureChart } from "./charts";
 import { Icon, type IconName, AccountBadge } from "./icons";
@@ -68,7 +68,7 @@ export function Stats({ store, top }: { store: Store; top?: ComponentChildren })
   const avgNote = avgMonths < n ? ` (${avgMonths} ${avgMonths === 1 ? "mês" : "meses"} com dados)` : "";
   const prevLabel = n === 1 ? monthShort(prevMonths[0]) : "anterior"; // "vs anterior" = mesmo nº de meses logo antes
 
-  const collect = (ms: string[]): Item[] => ms.flatMap((m) => monthItems(data, m));
+  const collect = (ms: string[]): Item[] => ms.flatMap((m) => statsItems(data, m));
   const filterAcc = (its: Item[]) => (acc ? its.filter((i) => i.txn.accountId === acc || i.txn.toAccountId === acc) : its);
   const items = filterAcc(collect(months));
   const prevItems = filterAcc(collect(prevMonths));
@@ -92,11 +92,11 @@ export function Stats({ store, top }: { store: Store; top?: ComponentChildren })
   const nat = expenseByNature(items, acc);
   const natPrev = expenseByNature(prevItems, acc);
   const natTotal = nat.fixed + nat.installment + nat.variable;
-  const natRows = chartMonths.map((m) => ({ month: m, ...expenseByNature(monthItems(data, m), acc) }));
+  const natRows = chartMonths.map((m) => ({ month: m, ...expenseByNature(statsItems(data, m), acc) }));
 
   // Mês a mês
   const perMonth = chartMonths.map((m) => {
-    const its = monthItems(data, m);
+    const its = statsItems(data, m);
     const t = monthTotals(its, acc);
     const nt = expenseByNature(its, acc);
     return { month: m, income: t.income, expense: t.expense + t.estimate, committed: nt.fixed + nt.installment };
@@ -112,7 +112,7 @@ export function Stats({ store, top }: { store: Store; top?: ComponentChildren })
     const total = new Map<string, number>();
     const firstM = new Map<string, string>();
     for (const m of months) {
-      for (const [id, v] of by(filterAcc(monthItems(data, m)))) {
+      for (const [id, v] of by(filterAcc(statsItems(data, m)))) {
         total.set(id, (total.get(id) ?? 0) + v);
         if (!firstM.has(id)) firstM.set(id, m);
       }
@@ -132,7 +132,7 @@ export function Stats({ store, top }: { store: Store; top?: ComponentChildren })
   const pur = byPurpose(data, items, acc);
   const purPrev = byPurpose(data, prevItems, acc);
   const purTotal = pur.cost + pur.investment;
-  const purRows = chartMonths.map((m) => ({ month: m, ...byPurpose(data, filterAcc(monthItems(data, m)), acc) }));
+  const purRows = chartMonths.map((m) => ({ month: m, ...byPurpose(data, filterAcc(statsItems(data, m)), acc) }));
 
   const pct = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 100) : 0);
   const vsPrev = (v: number, p: number) => (p ? `${signedMoney(v - p)} vs ${prevLabel}` : "");

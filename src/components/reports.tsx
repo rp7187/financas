@@ -2,7 +2,7 @@ import { useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
 import type { Store } from "../app";
 import { addMonths, dayMonth, monthDiff, monthLong, monthShort, thisMonth, todayISO } from "../dates";
-import { monthItems, natureOf, type Data, type Item, type Nature } from "../engine";
+import { natureOf, statsItems, type Data, type Item, type Nature } from "../engine";
 import { PROPERTY_KIND, VEHICLE_KIND, colorOf, money, signedMoney } from "../model";
 import { NATURE_LABEL } from "./charts";
 import { AccountBadge, Icon } from "./icons";
@@ -71,7 +71,7 @@ export function runQuery(d: Data, q: Query, from = q.from, to = q.to): Row[] {
   const text = norm(q.text.trim());
   const out: Row[] = [];
   for (const m of months(from, to)) {
-    for (const it of monthItems(d, m)) {
+    for (const it of statsItems(d, m)) {
       const t = it.txn;
       if (it.bill || t.type === "transfer") continue;
       if (q.flow !== "both" && t.type !== q.flow) continue;

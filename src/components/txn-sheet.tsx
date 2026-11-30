@@ -10,7 +10,7 @@ import { Icon } from "./icons";
 export type TxnDraft = {
   draft: true; type?: Flow | "transfer"; accountId?: string;
   toAccountId?: string; amount?: number; description?: string; date?: string; billFor?: string;
-  categoryId?: string; propertyId?: string; vehicleId?: string; paid?: boolean;
+  categoryId?: string; propertyId?: string; vehicleId?: string; paid?: boolean; noStats?: boolean;
   repeat?: Repeat; count?: number; every?: number; dates?: string[]; endMonth?: string;
   /** cópia de outro lançamento (título "Duplicar") */
   copy?: boolean;
@@ -42,6 +42,7 @@ export function TxnSheet({ store, target, onClose }: { store: Store; target: Ite
   const [accountId, setAccountId] = useState(t?.accountId ?? defaultAccount);
   const [propertyId, setPropertyId] = useState(t?.propertyId ?? draft?.propertyId ?? "");
   const [vehicleId, setVehicleId] = useState(t?.vehicleId ?? draft?.vehicleId ?? "");
+  const [noStats, setNoStats] = useState(!!(t?.noStats ?? draft?.noStats));
   const [toAccountId, setToAccountId] = useState(t?.toAccountId ?? draft?.toAccountId ?? accounts.find((a) => a.id !== defaultAccount && !isCard(a))?.id ?? "");
   const [date, setDate] = useState(t?.date ?? draft?.date ?? defaultDate);
   const [paid, setPaid] = useState(t ? t.paid : draft?.paid ?? (draft?.date ?? defaultDate) <= todayISO());
@@ -123,6 +124,7 @@ export function TxnSheet({ store, target, onClose }: { store: Store; target: Ite
     ...(type === "transfer" ? { toAccountId, categoryId: undefined } : { categoryId, toAccountId: undefined }),
     propertyId: type === "expense" && propertyId ? propertyId : undefined,
     vehicleId: type === "expense" && vehicleId ? vehicleId : undefined,
+    noStats: type !== "transfer" && noStats ? true : undefined,
   });
 
   async function submit(e: Event) {
@@ -138,7 +140,7 @@ export function TxnSheet({ store, target, onClose }: { store: Store; target: Ite
         const rule: Rule = {
           id: uid(), t: "rule", updatedAt: 0, type: type as Flow, amount, description: b.description, categoryId, accountId,
           day: Number(date.slice(8, 10)), startMonth: monthOf(date), ...(endMonth ? { endMonth } : {}),
-          ...(b.propertyId ? { propertyId: b.propertyId } : {}), ...(b.vehicleId ? { vehicleId: b.vehicleId } : {}),
+          ...(b.propertyId ? { propertyId: b.propertyId } : {}), ...(b.vehicleId ? { vehicleId: b.vehicleId } : {}), ...(b.noStats ? { noStats: true } : {}),
         };
         const recs: (Rule | Txn)[] = [rule];
         // 1º mês já pago/recebido: grava o lançamento confirmado desse mês.
@@ -146,7 +148,7 @@ export function TxnSheet({ store, target, onClose }: { store: Store; target: Ite
         await store.put(recs);
       } else {
         const shape = planShape();
-        const plan: Plan = { id: uid(), t: "plan", updatedAt: 0, type: type as Flow, total: amount, count: n, description: b.description, categoryId, accountId, firstDate: date, ...(shape.every ? { every: shape.every } : {}), ...(shape.dates ? { dates: shape.dates } : {}), ...(b.propertyId ? { propertyId: b.propertyId } : {}), ...(b.vehicleId ? { vehicleId: b.vehicleId } : {}) };
+        const plan: Plan = { id: uid(), t: "plan", updatedAt: 0, type: type as Flow, total: amount, count: n, description: b.description, categoryId, accountId, firstDate: date, ...(shape.every ? { every: shape.every } : {}), ...(shape.dates ? { dates: shape.dates } : {}), ...(b.propertyId ? { propertyId: b.propertyId } : {}), ...(b.vehicleId ? { vehicleId: b.vehicleId } : {}), ...(b.noStats ? { noStats: true } : {}) };
         const today = todayISO();
         const parts = splitInstallments(amount, n).map((v, i): Txn => {
           const d = schedule[i];
@@ -163,7 +165,7 @@ export function TxnSheet({ store, target, onClose }: { store: Store; target: Ite
       const m = item!.txn.ruleMonth!;
       const next: Omit<Rule, "id" | "startMonth" | "endMonth" | "updatedAt" | "t"> = {
         type: type as Flow, amount, description: b.description, categoryId, accountId, day: Number(date.slice(8, 10)),
-        propertyId: b.propertyId, vehicleId: b.vehicleId,
+        propertyId: b.propertyId, vehicleId: b.vehicleId, noStats: b.noStats,
       };
       const recs: (Rule | Txn)[] = [];
       if (m === r.startMonth) {
@@ -186,7 +188,7 @@ export function TxnSheet({ store, target, onClose }: { store: Store; target: Ite
       const wasCard = isCard(data.accounts.find((a) => a.id === p.accountId));
       const existing = new Map(data.txns.filter((x) => x.planId === p.id && x.installment).map((x) => [x.installment!, x]));
       const values = splitInstallments(amount, n);
-      const recs: (Plan | Txn)[] = [{ ...p, type: type as Flow, total: amount, count: n, description: b.description, categoryId, accountId, firstDate: date, ...planShape(), propertyId: b.propertyId, vehicleId: b.vehicleId }];
+      const recs: (Plan | Txn)[] = [{ ...p, type: type as Flow, total: amount, count: n, description: b.description, categoryId, accountId, firstDate: date, ...planShape(), propertyId: b.propertyId, vehicleId: b.vehicleId, noStats: b.noStats }];
       values.forEach((v, i) => {
         const old = existing.get(i + 1);
         const d = schedule[i];
@@ -206,7 +208,7 @@ export function TxnSheet({ store, target, onClose }: { store: Store; target: Ite
       const rule: Rule = {
         id: uid(), t: "rule", updatedAt: 0, type: type as Flow, amount, description: b.description, categoryId, accountId,
         day: Number(date.slice(8, 10)), startMonth: monthOf(date), ...(endMonth ? { endMonth } : {}),
-        ...(b.propertyId ? { propertyId: b.propertyId } : {}), ...(b.vehicleId ? { vehicleId: b.vehicleId } : {}),
+        ...(b.propertyId ? { propertyId: b.propertyId } : {}), ...(b.vehicleId ? { vehicleId: b.vehicleId } : {}), ...(b.noStats ? { noStats: true } : {}),
       };
       await store.put([rule, { ...item!.txn, ...b, ruleId: rule.id, ruleMonth: rule.startMonth } as Txn]);
       return onClose();
@@ -244,7 +246,7 @@ export function TxnSheet({ store, target, onClose }: { store: Store; target: Ite
     const copy: TxnDraft = {
       draft: true, copy: true, type, amount, description, date, accountId, paid: onCard ? undefined : paid,
       ...(type === "transfer" ? { toAccountId, ...(billFor ? { billFor } : {}) } : { categoryId }),
-      ...(propertyId ? { propertyId } : {}), ...(vehicleId ? { vehicleId } : {}),
+      ...(propertyId ? { propertyId } : {}), ...(vehicleId ? { vehicleId } : {}), ...(noStats && type !== "transfer" ? { noStats } : {}),
     };
     // compra parcelada inteira: copia o parcelamento (total, nº, frequência e datas); recorrente: continua mensal
     if (allPlan) Object.assign(copy, { repeat: "installments", count: n, every, ...(custom ? { dates: schedule } : {}) });
@@ -416,6 +418,13 @@ export function TxnSheet({ store, target, onClose }: { store: Store; target: Ite
         <label class="toggle">
           <input type="checkbox" checked={paid} onChange={(e) => setPaid(e.currentTarget.checked)} />
           <span>{type === "income" ? "Recebido" : type === "transfer" ? "Realizada" : "Pago"}{isNew && repeat === "monthly" ? " (1ª ocorrência)" : isNew && repeat === "installments" ? " (parcelas com data até hoje)" : ""}</span>
+        </label>
+      )}
+
+      {type !== "transfer" && (
+        <label class="toggle">
+          <input type="checkbox" checked={noStats} onChange={(e) => setNoStats(e.currentTarget.checked)} />
+          <span>Excluir das estatísticas<small class="toggle-hint">Não entra no Painel nem nos Relatórios; continua no saldo.</small></span>
         </label>
       )}
 

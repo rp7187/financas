@@ -59,7 +59,7 @@ export const VARIABLE_MONTHS = 3;
 
 /** Gasto variável = despesa única (não recorrente, não parcela) de categoria que não é investimento. */
 function isVariableSpend(t: Txn, invest: Set<string>): boolean {
-  return t.type === "expense" && !t.ruleId && !t.planId && !(t.categoryId && invest.has(t.categoryId));
+  return t.type === "expense" && !t.noStats && !t.ruleId && !t.planId && !(t.categoryId && invest.has(t.categoryId));
 }
 const investIds = (d: Data) => new Set(d.categories.filter((c) => c.purpose === "investment").map((c) => c.id));
 
@@ -101,6 +101,7 @@ export function virtualTxn(r: Rule, month: string, onCard = false): Txn {
     description: r.description, categoryId: r.categoryId, accountId: r.accountId, paid: onCard, ruleId: r.id, ruleMonth: month,
     ...(r.propertyId ? { propertyId: r.propertyId } : {}),
     ...(r.vehicleId ? { vehicleId: r.vehicleId } : {}),
+    ...(r.noStats ? { noStats: true } : {}),
   };
 }
 
@@ -121,6 +122,11 @@ export function monthItems(d: Data, month: string): Item[] {
   const est = estimateFor(d, month);
   if (est.amount > 0) items.push({ txn: estimateTxn(month, est.amount), virtual: true, estimate: true });
   return items.sort((a, b) => a.txn.date.localeCompare(b.txn.date) || a.txn.description.localeCompare(b.txn.description, "pt-BR"));
+}
+
+/** Itens do mês para as análises (Painel e Relatórios): sem os marcados "fora das estatísticas". */
+export function statsItems(d: Data, month: string): Item[] {
+  return monthItems(d, month).filter((it) => !it.txn.noStats);
 }
 
 /* ---------------- Cartão de crédito ---------------- */
