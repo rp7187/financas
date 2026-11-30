@@ -35,7 +35,8 @@ Nenhuma versão nova pode perder ou tornar ilegível o que já foi gravado.
   Relatórios e custos de imóvel/veículo (`statsItems`) e da média de variáveis, mas continua no saldo e na aba Mês.
 - Análises (Painel/Relatórios) têm duas visões: "quando o dinheiro sai" (padrão, `cashItems`: compra no cartão conta
   no mês de vencimento da fatura; `monthKey`) e "quando comprei" (`statsItems`). Escolha fica no localStorage.
-- Saúde financeira (`health.ts`, cartão no topo do Painel): poupança e comprometido no período do Painel, fôlego hoje
+- Saúde financeira (`health.ts`, cartão no topo do Painel): investido, sobra livre (renda − custos − investimentos) e
+  comprometido (fixas + parcelas, inclusive de investimento) no período do Painel, fôlego hoje
   (contas − faturas + investimentos de resgate rápido `LIQUID`) e ponto mais baixo do saldo nos próximos 12 meses;
   sempre na visão de caixa e com todas as contas. Metas em `TARGETS`.
 - Versão servida fora do github.io (teste local) sincroniza só para baixo (`sync.READ_ONLY`).

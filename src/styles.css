@@ -1046,3 +1046,21 @@ html { zoom: var(--zoom); }
 .outlook .pt.low { stroke: var(--text); stroke-width: 2; }
 .outlook .low-label { font-size: 10.5px; font-weight: 700; fill: var(--text); }
 .outlook .low-label.neg { fill: var(--expense-text); }
+
+/* Saúde: para onde foi a renda */
+.income-bar { margin: 0 0 12px; }
+.ib-title { font-size: 13px; font-weight: 650; color: var(--text-2); margin-bottom: 6px; }
+.ib-title b { color: var(--text); }
+.ib-bar { position: relative; display: flex; gap: 2px; height: 16px; border-radius: 8px; overflow: hidden; background: var(--surface-2); }
+.ib-seg { height: 100%; }
+.ib-seg.cost, .sw.ib-cost { background: var(--expense); }
+.ib-seg.inv, .sw.ib-inv { background: var(--brand); }
+.ib-seg.free, .sw.ib-free { background: var(--income); }
+.ib-short { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--expense) 85%, transparent) 0 4px, transparent 4px 8px); border-left: 2px solid var(--text); }
+.sw.ib-short-sw { background: repeating-linear-gradient(135deg, var(--expense) 0 3px, transparent 3px 6px); }
+.ib-income { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--text); }
+.ib-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; font-size: 12.5px; color: var(--text-2); }
+.ib-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.ib-legend b { color: var(--text); }
+.expense-text { color: var(--expense-text) !important; }
+.health-tile.wide { grid-column: span 2; }
