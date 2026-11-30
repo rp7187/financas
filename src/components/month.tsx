@@ -38,12 +38,14 @@ export function MonthView({ store }: { store: Store }) {
   const pendingBills = pendingExpItems.filter((it) => it.bill).length;
 
   // Filtro pelas caixas do topo: tocar em "Falta pagar" mostra só o que falta pagar etc.
-  // Busca: descrição, categoria, conta, imóvel, veículo ou tag (sem acento e sem diferenciar maiúsculas)
+  // Busca: descrição, categoria, conta, imóvel, veículo, tag ou valor (sem acento e sem diferenciar maiúsculas)
   const q = norm(text.trim());
+  const amountQ = parseAmountQuery(text);
   const matches = (it: Item) => {
     if (!q) return true;
     if (it.estimate) return false;
     const t = it.txn;
+    if (amountQ && t.amount >= amountQ.min && t.amount <= amountQ.max) return true;
     const names = [t.description, data.categories.find((c) => c.id === t.categoryId)?.name, data.accounts.find((a) => a.id === t.accountId)?.name,
       data.accounts.find((a) => a.id === t.toAccountId)?.name, data.properties.find((p) => p.id === t.propertyId)?.name, data.vehicles.find((v) => v.id === t.vehicleId)?.name, ...(t.tags ?? []).flatMap((g) => [g, `#${g}`])];
     return names.some((n) => n && norm(n).includes(q));
@@ -164,7 +166,7 @@ export function MonthView({ store }: { store: Store }) {
 
       <label class="rep-search month-search">
         <Icon name="search" />
-        <input type="search" value={text} placeholder="Buscar neste mês (descrição, categoria, tag…)" onInput={(e) => setText(e.currentTarget.value)} />
+        <input type="search" value={text} placeholder="Buscar (descrição, categoria, tag, valor…)" onInput={(e) => setText(e.currentTarget.value)} />
       </label>
 
       {tot.overdue > 0 && view !== "toPay" && !q && (
@@ -218,6 +220,26 @@ export function MonthView({ store }: { store: Store }) {
       <UndoToast toast={toast} onDone={() => setToast(null)} />
     </>
   );
+}
+
+/**
+ * Valor digitado na busca → faixa em centavos. "42" acha de 42,00 a 42,99; "42,9" ou "42.90" acha 42,90;
+ * "1.234,56" / "R$ 1234,56" acha o valor exato. Texto que não é número → null (busca só por texto).
+ */
+export function parseAmountQuery(raw: string): { min: number; max: number } | null {
+  const s = raw.replace(/r\$|\s/gi, "");
+  if (!/^\d[\d.,]*$/.test(s)) return null;
+  let int = s, dec: string | null = null;
+  const comma = s.lastIndexOf(",");
+  if (comma >= 0) { int = s.slice(0, comma); dec = s.slice(comma + 1); }
+  else if (/\.\d{1,2}$/.test(s) && !/\.\d{3}/.test(s)) { const dot = s.lastIndexOf("."); int = s.slice(0, dot); dec = s.slice(dot + 1); }
+  int = int.replace(/[.,]/g, "");
+  if (dec !== null && !/^\d{0,2}$/.test(dec)) return null;
+  const reais = Number(int || "0");
+  if (!Number.isFinite(reais)) return null;
+  if (dec === null || dec === "") return { min: reais * 100, max: reais * 100 + 99 };
+  const cents = reais * 100 + Number(dec.padEnd(2, "0"));
+  return dec.length === 1 ? { min: cents, max: cents + 9 } : { min: cents, max: cents };
 }
 
 const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
