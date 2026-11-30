@@ -36,6 +36,12 @@ let handlers: { onRemote: (rs: Rec[]) => void; onState: (s: SyncState) => void }
 const setState = (s: Partial<SyncState>) => { state = { ...state, ...s }; handlers?.onState(state); };
 export const getState = () => state;
 
+/**
+ * Versão de teste (servida fora do GitHub Pages, ex.: http://192.168.x.x:4173): só baixa da nuvem, nunca envia.
+ * Assim dá para testar com os dados reais sem que nada feito no teste chegue à família.
+ */
+export const READ_ONLY = typeof location !== "undefined" && !location.hostname.endsWith("github.io");
+
 /* ---------------- Criptografia ---------------- */
 
 const enc = new TextEncoder();
@@ -155,9 +161,11 @@ async function cycle() {
   if (!c) return;
   setState({ status: "syncing", error: undefined });
   try {
-    const pushed = dirty.size > 0;
-    await pushIds(c, [...dirty]);
-    if (pushed) notifyOthers();
+    if (!READ_ONLY) {
+      const pushed = dirty.size > 0;
+      await pushIds(c, [...dirty]);
+      if (pushed) notifyOthers();
+    }
     const full = Date.now() - c.lastFull > FULL_EVERY;
     const { recs, maxRev } = await pullAll(c, full ? 0 : c.lastRev);
     await applyRemote(recs);
@@ -293,6 +301,7 @@ async function start(c: Config) {
 
 /** Cria a família com os dados deste aparelho (tudo sobe para a nuvem). */
 export async function createFamily() {
+  if (READ_ONLY) throw new Error("Versão de teste: só é possível entrar numa família existente (somente leitura).");
   const raw = b64url(crypto.getRandomValues(new Uint8Array(32)));
   const familyId = crypto.randomUUID();
   await rpc("create_family", { p_family: familyId, p_proof: await proofOf(raw) });
@@ -328,7 +337,7 @@ export async function joinFamily(invite: string) {
   const remoteIds = new Set(recs.map((r) => r.id));
   await start({ ...c, lastRev: maxRev });
   await applyRemote(recs, true);
-  const localOnly = (await db.getAll()).filter((r) => !remoteIds.has(r.id)).map((r) => r.id);
+  const localOnly = READ_ONLY ? [] : (await db.getAll()).filter((r) => !remoteIds.has(r.id)).map((r) => r.id);
   for (const id of localOnly) dirty.add(id);
   await db.setMeta(META_DIRTY, [...dirty]);
   await syncNow();
@@ -363,7 +372,7 @@ export function inviteLink(): string | null {
 /** Para de sincronizar neste aparelho (os dados locais ficam). `deleteCloud` apaga a família da nuvem. */
 export async function leaveFamily(deleteCloud = false) {
   const c = config;
-  if (c && deleteCloud) await rpc("delete_family", { p_family: c.familyId, p_proof: await proofOf(c.key) });
+  if (c && deleteCloud && !READ_ONLY) await rpc("delete_family", { p_family: c.familyId, p_proof: await proofOf(c.key) });
   config = null;
   disconnectRealtime();
   dirty = new Set();

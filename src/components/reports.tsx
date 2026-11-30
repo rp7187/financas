@@ -2,7 +2,7 @@ import { useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
 import type { Store } from "../app";
 import { addMonths, dayMonth, monthDiff, monthLong, monthShort, thisMonth, todayISO } from "../dates";
-import { allTags, natureOf, statsItems, type Data, type Item, type Nature } from "../engine";
+import { allTags, itemsFor, monthKey, natureOf, type Basis, type Data, type Item, type Nature } from "../engine";
 import { PROPERTY_KIND, VEHICLE_KIND, colorOf, money, signedMoney } from "../model";
 import { NATURE_LABEL } from "./charts";
 import { AccountBadge, Icon } from "./icons";
@@ -62,11 +62,13 @@ const rangeLabel = (from: string, to: string) => {
 
 export type Row = Item & { planned: boolean };
 /** Previsto = ainda não pago/recebido ou com data futura (recorrente no cartão já passou: conta como feito). */
-const isPlanned = (it: Item, today: string) => !it.txn.paid || it.txn.date > today;
+// caixa: compra no cartão está "prevista" enquanto a fatura dela não foi paga
+const isPlanned = (it: Item, today: string) => (it.cashMonth ? !it.cashPaid : !it.txn.paid || it.txn.date > today);
 const filtersOn = (q: Query) => q.cats.length + q.accs.length + q.props.length + q.vehs.length + q.tags.length > 0 || !!q.text.trim();
 
 /** Lançamentos da consulta no intervalo (inclusive). */
-export function runQuery(d: Data, q: Query, from = q.from, to = q.to): Row[] {
+export function runQuery(d: Data, q: Query, from = q.from, to = q.to, basis: Basis = "cash"): Row[] {
+  const statsItems = itemsFor(basis);
   const today = todayISO();
   const text = norm(q.text.trim());
   const out: Row[] = [];
@@ -101,7 +103,7 @@ const signed = (r: Row) => (r.txn.type === "income" ? r.txn.amount : -r.txn.amou
 /** Valor do lançamento no total da consulta: positivo em despesas/receitas; com sinal em "receitas e despesas". */
 const valueOf = (q: Query, r: Row) => (q.flow === "both" ? signed(r) : r.txn.amount);
 
-export function Reports({ store, top }: { store: Store; top?: ComponentChildren }) {
+export function Reports({ store, top, basis = "cash" }: { store: Store; top?: ComponentChildren; basis?: Basis }) {
   const { data } = store;
   const [q, setQ] = useState<Query>(remembered ?? fresh());
   const [history, setHistoryState] = useState<Query[]>(rememberedHistory);
@@ -119,15 +121,15 @@ export function Reports({ store, top }: { store: Store; top?: ComponentChildren 
   const from = q.from <= q.to ? q.from : q.to;
   const to = q.from <= q.to ? q.to : q.from;
   const ms = months(from, to);
-  const allRows = runQuery(data, q, from, to);
+  const allRows = runQuery(data, q, from, to, basis);
   const focus = q.focus && q.focus >= from && q.focus <= to ? q.focus : undefined;
-  const rows = focus ? allRows.filter((r) => r.txn.date.slice(0, 7) === focus) : allRows;
+  const rows = focus ? allRows.filter((r) => monthKey(r) === focus) : allRows;
   const total = rows.reduce((s, r) => s + valueOf(q, r), 0);
   const income = rows.filter((r) => r.txn.type === "income").reduce((s, r) => s + r.txn.amount, 0);
   const expense = rows.filter((r) => r.txn.type === "expense").reduce((s, r) => s + r.txn.amount, 0);
   const plannedSum = rows.filter((r) => r.planned).reduce((s, r) => s + valueOf(q, r), 0);
   const len = focus ? 1 : ms.length;
-  const prevRows = focus ? runQuery(data, q, addMonths(focus, -1), addMonths(focus, -1)) : runQuery(data, q, addMonths(from, -len), addMonths(to, -len));
+  const prevRows = focus ? runQuery(data, q, addMonths(focus, -1), addMonths(focus, -1), basis) : runQuery(data, q, addMonths(from, -len), addMonths(to, -len), basis);
   const label = focus ? monthLong(focus) : rangeLabel(from, to);
   const prevLabel = focus ? monthLong(addMonths(focus, -1)) : rangeLabel(addMonths(from, -len), addMonths(to, -len));
   /** Desmarcar o período (tocar de novo, ou ✕ na etiqueta): volta ao padrão, este ano. */
@@ -142,7 +144,7 @@ export function Reports({ store, top }: { store: Store; top?: ComponentChildren 
 
   // barras por mês: realizado × previsto (em "receitas e despesas", o resultado do mês)
   const byMonth = ms.map((m) => {
-    const rs = allRows.filter((r) => r.txn.date.slice(0, 7) === m);
+    const rs = allRows.filter((r) => monthKey(r) === m);
     return { m, done: rs.filter((r) => !r.planned).reduce((s, r) => s + valueOf(q, r), 0), planned: rs.filter((r) => r.planned).reduce((s, r) => s + valueOf(q, r), 0) };
   });
   const barMax = Math.max(1, ...byMonth.map((b) => Math.abs(b.done + b.planned)));
@@ -153,7 +155,7 @@ export function Reports({ store, top }: { store: Store; top?: ComponentChildren 
     const t = r.txn;
     switch (q.group) {
       case "category": return r.estimate ? "~est" : t.categoryId ?? "";
-      case "month": return t.date.slice(0, 7);
+      case "month": return monthKey(r);
       case "account": return r.estimate ? "~est" : t.accountId;
       case "property": return t.propertyId ?? "";
       case "vehicle": return t.vehicleId ?? "";
@@ -373,7 +375,7 @@ export function Reports({ store, top }: { store: Store; top?: ComponentChildren 
                   <span class="cat-date num">{dayMonth(t.date)}<small>{len > 12 || yearOf(from) !== yearOf(to) ? `/${t.date.slice(2, 4)}` : ""}</small></span>
                   <span class="what">
                     <span class="desc">{t.description}</span>
-                    <span class="sub">{r.estimate ? "média dos últimos meses" : `${cat ? `${cat.emoji} ${cat.name}` : "Sem categoria"} · ${acc?.name ?? "?"}${extra}`}</span>
+                    <span class="sub">{r.estimate ? "média dos últimos meses" : `${cat ? `${cat.emoji} ${cat.name}` : "Sem categoria"} · ${acc?.name ?? "?"}${extra}${r.cashMonth && r.cashMonth !== t.date.slice(0, 7) ? ` · fatura de ${monthShort(r.cashMonth)}` : ""}`}</span>
                   </span>
                   <span class="right">
                     <span class={`amount num ${t.type}`}>{t.type === "income" ? "+" : "−"}{money(t.amount)}</span>

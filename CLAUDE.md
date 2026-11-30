@@ -33,6 +33,9 @@ Nenhuma versão nova pode perder ou tornar ilegível o que já foi gravado.
   guardam `propertyId` / `vehicleId` (opcionais). Versões antigas ignoram `t: "vehicle"` (o `isRec` filtra).
 - "Excluir das estatísticas" = `noStats: true` (opcional) em lançamento/recorrente/parcelado: some do Painel,
   Relatórios e custos de imóvel/veículo (`statsItems`) e da média de variáveis, mas continua no saldo e na aba Mês.
+- Análises (Painel/Relatórios) têm duas visões: "quando o dinheiro sai" (padrão, `cashItems`: compra no cartão conta
+  no mês de vencimento da fatura; `monthKey`) e "quando comprei" (`statsItems`). Escolha fica no localStorage.
+- Versão servida fora do github.io (teste local) sincroniza só para baixo (`sync.READ_ONLY`).
 - Tags = `tags?: string[]` (opcional) em lançamento/recorrente/parcelado (texto livre; `allTags` lista as usadas).
   Busca da aba Mês e dos Relatórios encontra por tag; Relatórios têm filtro "Tags" ("" = sem tag).
 - Investimento = conta `kind: "investment"` ou `"savings"`: fica fora do "disponível" (saldo total, previsto,

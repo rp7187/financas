@@ -83,6 +83,7 @@ export function FamilySync({ store }: { store: Store }) {
 
   return (
     <>
+      {sync.READ_ONLY && <p class="muted small">Versão de teste: só baixa os dados da nuvem. Nada do que você fizer aqui sobe para a família.</p>}
       <ul class="ios-list">
         <li>
           <button type="button" class="ios-row" disabled={busy || st.status === "syncing"} onClick={() => sync.syncNow()}>

@@ -50,7 +50,14 @@ export function indexData(records: Rec[]): Data {
  * Um item na lista do mês: lançamento gravado, previsto de um recorrente (ainda não confirmado), fatura de cartão a pagar
  * ou estimativa de gastos variáveis (meses atual e futuros).
  */
-export type Item = { txn: Txn; virtual: boolean; rule?: Rule; plan?: Plan; bill?: Bill; estimate?: boolean };
+export type Item = {
+  txn: Txn; virtual: boolean; rule?: Rule; plan?: Plan; bill?: Bill; estimate?: boolean;
+  /** Visão de caixa: compra no cartão movida para o mês de vencimento da fatura (e se essa fatura já foi paga). */
+  cashMonth?: string; cashPaid?: boolean;
+};
+
+/** Mês em que o item conta: o do vencimento da fatura (visão de caixa) ou o da data do lançamento. */
+export const monthKey = (it: Item) => it.cashMonth ?? it.txn.date.slice(0, 7);
 
 /* ---------------- Estimativa de gastos variáveis ---------------- */
 
@@ -134,7 +141,43 @@ export function allTags(d: Data): string[] {
 
 /** Itens do mês para as análises (Painel e Relatórios): sem os marcados "fora das estatísticas". */
 export function statsItems(d: Data, month: string): Item[] {
-  return monthItems(d, month).filter((it) => !it.txn.noStats);
+  return memo(statsMemo, d, month, () => monthItems(d, month).filter((it) => !it.txn.noStats));
+}
+
+/**
+ * Itens do mês na visão de caixa ("quando o dinheiro sai"): compras no cartão contam no mês de vencimento
+ * da fatura em que caem (podem vir de até 2 meses antes); o resto, como em `statsItems`.
+ * Cartão sem fechamento/vencimento configurados continua no mês da compra.
+ */
+export function cashItems(d: Data, month: string): Item[] {
+  return memo(cashMemo, d, month, () => {
+    const cards = new Map(d.accounts.filter(hasCycle).map((c) => [c.id, c]));
+    const out: Item[] = [];
+    for (let k = -2; k <= 0; k++) {
+      for (const it of statsItems(d, addMonths(month, k))) {
+        const c = !it.bill && !it.estimate && it.txn.type !== "transfer" ? cards.get(it.txn.accountId) : undefined;
+        if (!c) { if (k === 0) out.push(it); continue; }
+        if (billMonthOf(c, it.txn.date) !== month) continue;
+        out.push({ ...it, cashMonth: month, cashPaid: (bill(d, c, month)?.remaining ?? 0) <= 0 });
+      }
+    }
+    return out;
+  });
+}
+
+/** Visão das análises: caixa (padrão) ou data da compra. */
+export type Basis = "cash" | "purchase";
+export const itemsFor = (basis: Basis) => (basis === "cash" ? cashItems : statsItems);
+
+// Cache por versão dos dados (Data é recriado a cada mudança): o Painel pede o mesmo mês várias vezes.
+const statsMemo = new WeakMap<Data, Map<string, Item[]>>();
+const cashMemo = new WeakMap<Data, Map<string, Item[]>>();
+function memo(cache: WeakMap<Data, Map<string, Item[]>>, d: Data, month: string, f: () => Item[]): Item[] {
+  let m = cache.get(d);
+  if (!m) { m = new Map(); cache.set(d, m); }
+  let v = m.get(month);
+  if (!v) { v = f(); m.set(month, v); }
+  return v;
 }
 
 /* ---------------- Cartão de crédito ---------------- */

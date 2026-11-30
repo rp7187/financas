@@ -2,7 +2,7 @@ import { useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
 import type { Store } from "../app";
 import { addMonths, monthDiff, monthLong, monthShort, thisMonth } from "../dates";
-import { balanceByMonth, byCategory, byProperty, byPurpose, byVehicle, expenseByNature, monthTotals, statsItems, type Item } from "../engine";
+import { balanceByMonth, byCategory, byProperty, byPurpose, byVehicle, expenseByNature, itemsFor, monthTotals, type Basis, type Item } from "../engine";
 import { PROPERTY_KIND, VEHICLE_KIND, colorOf, isInvestment, money, moneyCompact, reais, signedMoney } from "../model";
 import { FlowBalanceChart, NATURE_LABEL, NatureChart } from "./charts";
 import { Icon, type IconName, AccountBadge } from "./icons";
@@ -42,7 +42,8 @@ const MODE_LABEL: Record<Mode, (n: number) => string> = {
 // Lembra o período escolhido ao trocar de aba (a tela é desmontada).
 let remembered: { n: Len; start: string } | null = null;
 
-export function Stats({ store, top }: { store: Store; top?: ComponentChildren }) {
+export function Stats({ store, top, basis = "cash" }: { store: Store; top?: ComponentChildren; basis?: Basis }) {
+  const statsItems = itemsFor(basis);
   const { data } = store;
   const [accountId, setAccountId] = useState("");
   const [flow, setFlow] = useState<"expense" | "income">("expense");

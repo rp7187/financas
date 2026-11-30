@@ -1002,3 +1002,9 @@ html { zoom: var(--zoom); }
 .tag-sugg .chip { padding: 6px 12px; font-size: 13.5px; }
 .pill.tag { background: color-mix(in srgb, var(--brand) 10%, var(--surface)); color: var(--brand); font-weight: 600; }
 .row-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+
+/* Análises: base de tempo do cartão (caixa × compra) */
+.basis { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: -4px 0 14px; }
+.basis-seg { width: 100%; }
+.basis-seg button { font-size: 13.5px; padding: 7px 8px; }
+.basis-hint { margin: 0; font-size: 12.5px; color: var(--text-2); text-align: center; }
