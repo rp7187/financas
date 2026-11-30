@@ -290,7 +290,7 @@ function Row({ store, it, accountId, onToggle }: { store: Store; it: Item; accou
             : b ? <span class="pill card">a pagar</span>
             : prop ? <span class="pill prop">{prop.name}</span>
             : veh ? <span class="pill prop">{veh.name}</span>
-            : it.virtual ? <span class="pill">previsto</span>
+            : it.virtual && !(onCard && t.date <= today) ? <span class="pill">previsto</span>
             : !t.paid ? <span class="pill">pendente</span> : null}
         </span>
       </button>
