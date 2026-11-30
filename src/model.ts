@@ -22,6 +22,8 @@ export type Account = Base & {
   color: string;
   archived?: boolean;
   order: number;
+  /** Conta/cartão já escolhido em lançamentos novos (no máximo uma marcada). */
+  defaultPay?: boolean;
   // Só cartão de crédito (kind "credit"):
   /** Conta de onde sai o pagamento da fatura. */
   payFromId?: string;

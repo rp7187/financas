@@ -30,7 +30,7 @@ export function TxnSheet({ store, target, onClose }: { store: Store; target: Ite
   const item = "draft" in target ? null : target;
   const t = item?.txn;
   const accounts = data.accounts.filter((a) => !a.archived || a.id === t?.accountId || a.id === t?.toAccountId);
-  const defaultAccount = ("draft" in target && target.accountId) || accounts[0]?.id || "";
+  const defaultAccount = ("draft" in target && target.accountId) || accounts.find((a) => a.defaultPay && !a.archived && !isInvestAccount(a))?.id || accounts[0]?.id || "";
   const isNew = !item;
   const draft = "draft" in target ? target : null;
   // Recorrente: em lançamento novo, a data padrão segue o mês aberto na tela.

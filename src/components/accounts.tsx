@@ -89,7 +89,7 @@ function AccountCard({ store, a }: { store: Store; a: Account }) {
   const inv = linked.reduce((s, x) => s + currentBalance(store.data, x.id), 0);
   return (
     <button type="button" class={`acc-card ${a.color === BLACK ? "black" : ""} ${a.archived ? "archived" : ""}`} style={{ background: cardBg(a.color) }} onClick={() => store.openAccount(a)}>
-      <span class="top"><span>{a.name}</span><span class="kind">{KIND_LABEL[a.kind]}</span></span>
+      <span class="top"><span>{a.name}</span><span class="kind">{KIND_LABEL[a.kind]}{a.defaultPay ? " · padrão" : ""}</span></span>
       <span class="bal num">{money(bal)}</span>
       {linked.length > 0 && <span class="foot"><span>+ investimentos <b class="num">{money(inv)}</b></span><span>total <b class="num">{money(bal + inv)}</b></span></span>}
     </button>
@@ -107,7 +107,7 @@ function CreditCard({ store, a }: { store: Store; a: Account }) {
   const debt = -currentBalance(data, a.id) + cardFutureCharges(data, a.id); // limite: inclui parcelas futuras
   return (
     <button type="button" class={`acc-card credit ${a.color === BLACK ? "black" : ""} ${a.archived ? "archived" : ""}`} style={{ background: cardBg(a.color) }} onClick={() => store.openAccount(a)}>
-      <span class="top"><span><Icon name="card" />{a.name}</span><span class="kind">{payFrom ? `paga com ${payFrom.name}` : KIND_LABEL.credit}</span></span>
+      <span class="top"><span><Icon name="card" />{a.name}</span><span class="kind">{payFrom ? `paga com ${payFrom.name}` : KIND_LABEL.credit}{a.defaultPay ? " · padrão" : ""}</span></span>
       {openMonth ? (
         <>
           <span class="cap">Fatura atual{open ? ` · fecha ${dayMonth(open.close)} · vence ${dayMonth(open.due)}` : ""}</span>

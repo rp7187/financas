@@ -27,6 +27,8 @@ Nenhuma versão nova pode perder ou tornar ilegível o que já foi gravado.
 - Transferência = `txn` com `type: "transfer"`, `accountId` → `toAccountId`; não entra em receitas/despesas.
 - Cartão de crédito = conta `kind: "credit"`; fatura calculada por ciclo (`engine.ts`), paga por transferência com `billFor`.
   Saldo em caixa: compra no cartão conta como despesa no mês da compra, mas só sai do saldo das contas no pagamento da fatura.
+- Conta/cartão padrão = `defaultPay: true` (opcional; no máximo uma, a anterior é desmarcada ao salvar): já vem
+  escolhida em lançamento novo (a menos que o rascunho traga outra conta, ex.: duplicar).
 - Imóvel (`property`) e veículo (`vehicle`): cadastros para somar custos; despesa/recorrente/parcelado
   guardam `propertyId` / `vehicleId` (opcionais). Versões antigas ignoram `t: "vehicle"` (o `isRec` filtra).
 - "Excluir das estatísticas" = `noStats: true` (opcional) em lançamento/recorrente/parcelado: some do Painel,

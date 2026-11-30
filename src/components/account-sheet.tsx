@@ -25,6 +25,7 @@ export function AccountSheet({ store, account: target, onClose }: { store: Store
   const banks = store.data.accounts.filter((a) => (a.kind === "checking" || a.kind === "cash") && (!a.archived || a.id === account?.bankId));
   const [bankId, setBankId] = useState(account?.bankId ?? "");
   const [assetClass, setAssetClass] = useState<AssetClass>(account?.assetClass ?? (target?.kind === "savings" ? "savings" : account ? "other" : "fixed"));
+  const [defaultPay, setDefaultPay] = useState(!!account?.defaultPay);
   const [startValue, setStartValue] = useState(0); // investimento novo: saldo de hoje
   const [error, setError] = useState<string | null>(null);
   const used = account ? store.data.txns.some((t) => t.accountId === account.id || t.toAccountId === account.id) || store.data.rules.some((r) => r.accountId === account.id) : false;
@@ -42,15 +43,18 @@ export function AccountSheet({ store, account: target, onClose }: { store: Store
       if (Number(closingDay) === Number(dueDay)) return setError("Fechamento e vencimento precisam ser em dias diferentes.");
     }
     // campos de cartão/investimento só existem nesses tipos (somem se o tipo mudar)
-    const { payFromId: _p, closingDay: _c, dueDay: _d, limit: _l, bankId: _b, assetClass: _a, ...rest } = account ?? ({} as Partial<Account>);
+    const { payFromId: _p, closingDay: _c, dueDay: _d, limit: _l, bankId: _b, assetClass: _a, defaultPay: _dp, ...rest } = account ?? ({} as Partial<Account>);
     const rec = {
       ...(account ? rest : { id: uid(), t: "account", order: Math.max(-1, ...store.data.accounts.map((a) => a.order ?? 0)) + 1, updatedAt: 0 }),
       name: name.trim(), kind, color,
       initialBalance: card || invest ? (account?.initialBalance ?? 0) : negative ? -initial : initial, // investimento: saldo vem do valor informado
       ...(card ? { payFromId, closingDay: Number(closingDay), dueDay: Number(dueDay), ...(limit > 0 ? { limit } : {}) } : {}),
       ...(invest ? { assetClass, ...(bankId ? { bankId } : {}) } : {}),
+      ...(defaultPay && !invest ? { defaultPay: true } : {}),
     } as Account;
     const recs: (Account | Valuation)[] = [rec];
+    // só uma conta padrão: desmarca a anterior
+    if (rec.defaultPay) for (const o of store.data.accounts) if (o.defaultPay && o.id !== rec.id) { const { defaultPay: _x, ...r } = o; recs.push(r as Account); }
     // investimento novo: o saldo de hoje vira o 1º saldo informado (ponto de partida do rendimento)
     if (invest && !account && startValue > 0) {
       const today = todayISO();
@@ -128,6 +132,12 @@ export function AccountSheet({ store, account: target, onClose }: { store: Store
           <MoneyInput label="Saldo inicial (quando começou a usar o app)" value={initial} onChange={setInitial} />
           <label class="toggle"><input type="checkbox" checked={negative} onChange={(e) => setNegative(e.currentTarget.checked)} /><span>Saldo inicial negativo</span></label>
         </>
+      )}
+      {!invest && (
+        <label class="toggle">
+          <input type="checkbox" checked={defaultPay} onChange={(e) => setDefaultPay(e.currentTarget.checked)} />
+          <span>Forma de pagamento padrão<small class="toggle-hint">Já vem escolhid{card ? "o" : "a"} ao criar um lançamento.{!account?.defaultPay && store.data.accounts.some((o) => o.defaultPay && o.id !== account?.id) ? ` Substitui ${store.data.accounts.find((o) => o.defaultPay && o.id !== account?.id)!.name}.` : ""}</small></span>
+        </label>
       )}
       <div class="field">
         <span class="label">Cor</span>
