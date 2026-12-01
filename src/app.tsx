@@ -49,9 +49,9 @@ export type Tab = "month" | "accounts" | "stats" | "invest" | "settings";
 // Ajustes não fica na barra (engrenagem no topo das telas).
 const TABS: { id: Tab; label: string; icon: IconName }[] = [
   { id: "month", label: "Mês", icon: "calendar" },
-  { id: "accounts", label: "Contas", icon: "wallet" },
   { id: "stats", label: "Análises", icon: "chart" },
   { id: "invest", label: "Investimentos", icon: "trend" },
+  { id: "accounts", label: "Contas", icon: "wallet" },
 ];
 
 /**
