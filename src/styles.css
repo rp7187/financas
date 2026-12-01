@@ -1067,3 +1067,6 @@ html { zoom: var(--zoom); }
 
 .val-row .val-name { display: block; font-size: 15px; margin-bottom: 6px; }
 .val-row .two .money-field span { font-size: 15px; }
+
+.fix-val { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 14px; background: var(--surface-2); }
+.fix-val .money-field { background: var(--surface); }

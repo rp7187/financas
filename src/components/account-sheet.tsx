@@ -1,6 +1,6 @@
 import { useState } from "preact/hooks";
 import type { Store } from "../app";
-import { todayISO } from "../dates";
+import { dayMonth, todayISO } from "../dates";
 import { currentBalance, investNetAt } from "../engine";
 import { ACCOUNT_COLORS, ASSET_CLASS, BLACK, KIND_LABEL, isInvestAccount, money, uid, type Account, type AccountKind, type AssetClass, type Valuation } from "../model";
 import { MoneyInput, Sheet } from "./sheet";
@@ -28,6 +28,11 @@ export function AccountSheet({ store, account: target, onClose }: { store: Store
   const [defaultPay, setDefaultPay] = useState(!!account?.defaultPay);
   const [startValue, setStartValue] = useState(0); // investimento novo: saldo de hoje (bruto)
   const [startNet, setStartNet] = useState(0); // líquido de hoje (opcional; 0 = não informado)
+  // investimento existente: corrigir o último saldo informado (ex.: erro de digitação)
+  const lastVal = account ? [...store.data.valuations].filter((v) => v.accountId === account.id).sort((a, b) => a.date.localeCompare(b.date)).pop() : undefined;
+  const [fixing, setFixing] = useState(false);
+  const [fixBal, setFixBal] = useState(lastVal?.balance ?? 0);
+  const [fixNet, setFixNet] = useState(lastVal?.net ?? 0);
   const [error, setError] = useState<string | null>(null);
   const used = account ? store.data.txns.some((t) => t.accountId === account.id || t.toAccountId === account.id) || store.data.rules.some((r) => r.accountId === account.id) : false;
   const card = kind === "credit";
@@ -38,6 +43,7 @@ export function AccountSheet({ store, account: target, onClose }: { store: Store
     e.preventDefault();
     if (!name.trim()) return setError(`Informe o nome do ${noun}.`);
     if (invest && !account && startNet > startValue) return setError("O saldo líquido não pode ser maior que o bruto.");
+    if (invest && account && fixing && fixNet > fixBal) return setError("O saldo líquido não pode ser maior que o bruto.");
     if (card) {
       if (!payFromId) return setError("Escolha a conta de onde sai o pagamento da fatura (cadastre uma conta antes).");
       if (!dayOk(closingDay)) return setError("Dia do fechamento: de 1 a 31.");
@@ -61,6 +67,13 @@ export function AccountSheet({ store, account: target, onClose }: { store: Store
     if (invest && !account && startValue > 0) {
       const today = todayISO();
       recs.push({ id: `val:${rec.id}:${today.slice(0, 7)}`, t: "valuation", accountId: rec.id, month: today.slice(0, 7), date: today, balance: startValue, ...(startNet > 0 ? { net: startNet } : {}), updatedAt: 0 });
+    }
+    // correção do último saldo informado (mesmo registro; sem saldo ainda = cria o do mês)
+    if (invest && account && fixing && (fixBal !== lastVal?.balance || fixNet !== (lastVal?.net ?? 0))) {
+      const today = todayISO();
+      const base: Valuation = lastVal ?? { id: `val:${account.id}:${today.slice(0, 7)}`, t: "valuation", accountId: account.id, month: today.slice(0, 7), date: today, balance: 0, updatedAt: 0 };
+      const { net: _n, ...rest } = base;
+      recs.push({ ...rest, balance: fixBal, ...(fixNet > 0 ? { net: fixNet } : {}) });
     }
     await store.put(recs);
     onClose();
@@ -118,6 +131,18 @@ export function AccountSheet({ store, account: target, onClose }: { store: Store
                 <button type="button" class="btn ghost" onClick={() => { onClose(); store.openTxn({ draft: true, type: "transfer", accountId: account.id, toAccountId: account.bankId || banks[0]?.id, description: `Resgate ${account.name}` }); }}>Resgatar</button>
               </div>
               <button type="button" class="btn ghost wide" onClick={() => { onClose(); store.openValuations(); }}>Atualizar saldo do mês</button>
+              {!fixing ? (
+                <button type="button" class="link" onClick={() => setFixing(true)}>Corrigir saldo informado{lastVal ? ` em ${dayMonth(lastVal.date)}` : ""}</button>
+              ) : (
+                <div class="fix-val">
+                  <b>{lastVal ? `Saldo informado em ${dayMonth(lastVal.date)}/${lastVal.date.slice(2, 4)}` : "Saldo de hoje"}</b>
+                  <div class="two">
+                    <MoneyInput label="Bruto" value={fixBal} onChange={(v) => { setFixBal(v); setError(null); }} />
+                    <MoneyInput label="Líquido (opcional)" value={fixNet} onChange={(v) => { setFixNet(v); setError(null); }} />
+                  </div>
+                  <p class="muted small">Corrige o valor digitado (não é um saldo novo). Salve para aplicar; o rendimento é recalculado.</p>
+                </div>
+              )}
             </div>
           )}
         </>
