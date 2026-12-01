@@ -1,5 +1,5 @@
-import { addMonths, thisMonth } from "./dates";
-import { balanceByMonth, byPurpose, cashItems, committedByPurpose, currentBalance, monthTotals, type Data, type Item } from "./engine";
+import { addMonths, thisMonth, todayISO } from "./dates";
+import { investNetAt, balanceByMonth, byPurpose, cashItems, committedByPurpose, currentBalance, monthTotals, type Data, type Item } from "./engine";
 import { assetClassOf, isCard, isInvestAccount, type AssetClass } from "./model";
 
 /*
@@ -71,7 +71,7 @@ export function health(d: Data, months: string[]): Health {
   // 3. Fôlego: dinheiro disponível hoje ÷ custo médio mensal
   const cash = currentBalance(d);
   const cardDebt = Math.max(0, -d.accounts.filter(isCard).reduce((s, a) => s + currentBalance(d, a.id), 0));
-  const liquidInvest = d.accounts.filter((a) => isInvestAccount(a) && !a.archived && LIQUID.has(assetClassOf(a))).reduce((s, a) => s + currentBalance(d, a.id), 0);
+  const liquidInvest = d.accounts.filter((a) => isInvestAccount(a) && !a.archived && LIQUID.has(assetClassOf(a))).reduce((s, a) => s + investNetAt(d, a.id, todayISO()).net, 0); // líquido (após IR), se informado
   const liquid = cash - cardDebt + liquidInvest;
   const firstData = [...d.txns.map((t) => t.date.slice(0, 7)), ...d.rules.map((r) => r.startMonth)].sort()[0] ?? cur;
   let costMonths = [-3, -2, -1].map((k) => addMonths(cur, k)).filter((m) => m >= firstData);

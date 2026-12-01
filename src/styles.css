@@ -1064,3 +1064,6 @@ html { zoom: var(--zoom); }
 .ib-legend b { color: var(--text); }
 .expense-text { color: var(--expense-text) !important; }
 .health-tile.wide { grid-column: span 2; }
+
+.val-row .val-name { display: block; font-size: 15px; margin-bottom: 6px; }
+.val-row .two .money-field span { font-size: 15px; }

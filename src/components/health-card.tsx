@@ -118,7 +118,7 @@ function Explain({ k, h, periodLabel, onClose }: { k: Key; h: Health; periodLabe
         <dl>
           <dt>Saldo em contas</dt><dd class="num">{money(r.cash)}</dd>
           {r.cardDebt > 0 && <><dt>Faturas em aberto</dt><dd class="num">−{money(r.cardDebt)}</dd></>}
-          <dt>Investimentos de resgate rápido</dt><dd class="num">+{money(r.liquidInvest)}</dd>
+          <dt>Investimentos de resgate rápido (líquido)</dt><dd class="num">+{money(r.liquidInvest)}</dd>
           <dt>Disponível</dt><dd class="num">{money(r.liquid)}</dd>
           <dt>Custo médio por mês</dt><dd class="num">{money(r.avgCost)}</dd>
         </dl>

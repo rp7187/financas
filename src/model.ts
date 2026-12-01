@@ -67,7 +67,8 @@ export type Valuation = Base & {
   accountId: string;
   month: string; // "AAAA-MM"
   date: string; // dia em que o saldo foi conferido
-  balance: number; // centavos
+  balance: number; // centavos (saldo bruto)
+  net?: number; // saldo líquido (após IR/IOF/taxas), em centavos; ausente = não informado
 };
 
 export const isCard = (a: Account | undefined): boolean => a?.kind === "credit";

@@ -433,6 +433,18 @@ export function investBalanceAt(d: Data, accountId: string, date: string): numbe
     .reduce((s, t) => s + effect(t, accountId), base);
 }
 
+/**
+ * Saldo líquido (após IR/taxas) numa data: o bruto menos o desconto informado no último saldo com líquido
+ * (o desconto fica constante até a próxima atualização). Sem líquido informado = igual ao bruto.
+ */
+export function investNetAt(d: Data, accountId: string, date: string): { net: number; informed: boolean } {
+  const gross = investBalanceAt(d, accountId, date);
+  let last: Valuation | undefined;
+  for (const v of d.valuations) if (v.accountId === accountId && v.date <= date) last = v;
+  if (!last || last.net === undefined) return { net: gross, informed: false };
+  return { net: gross - (last.balance - last.net), informed: true };
+}
+
 /** Aportes − resgates (e outros lançamentos) no investimento no intervalo (from, to]. */
 export function investFlows(d: Data, accountId: string, from: string, to: string): number {
   return d.txns

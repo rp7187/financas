@@ -1,7 +1,7 @@
 import { useState } from "preact/hooks";
 import type { Store } from "../app";
 import { addMonths, daysInMonth, monthLong, monthShort, thisMonth, todayISO } from "../dates";
-import { currentBalance, investBalanceAt, investFlows, investMonth, investTotalMonth, type InvestMonth } from "../engine";
+import { currentBalance, investBalanceAt, investFlows, investMonth, investTotalMonth, type InvestMonth, investNetAt } from "../engine";
 import { ASSET_CLASS, assetClassOf, money, moneyCompact, moneyShort, reais, signedMoney, type Account, type AssetClass, type Valuation } from "../model";
 import { Icon } from "./icons";
 import { PageHead } from "./page-head";
@@ -30,6 +30,9 @@ export function Investments({ store }: { store: Store }) {
   const ids = invs.map((a) => a.id);
   const bal = new Map(invs.map((a) => [a.id, currentBalance(data, a.id)]));
   const total = [...bal.values()].reduce((s, v) => s + v, 0);
+  const netOf = new Map(invs.map((a) => [a.id, investNetAt(data, a.id, todayISO())]));
+  const anyNet = [...netOf.values()].some((n) => n.informed);
+  const netTotal = [...netOf.values()].reduce((s, n) => s + n.net, 0);
 
   // meses com dados: do 1º saldo informado até o mês atual (máx. 12 no gráfico)
   const firstMonth = data.valuations.find((v) => ids.includes(v.accountId))?.month;
@@ -67,8 +70,9 @@ export function Investments({ store }: { store: Store }) {
       ) : (
         <>
           <section class="hero">
-            <p class="hero-label" style={{ marginTop: 0 }}>Total investido</p>
+            <p class="hero-label" style={{ marginTop: 0 }}>Total investido{anyNet ? " (bruto)" : ""}</p>
             <div class="hero-amount num">{money(total)}</div>
+            {anyNet && <div class="hero-sub">Líquido <b class="num">{money(netTotal)}</b> · IR e taxas <b class="num">{money(total - netTotal)}</b></div>}
             {now && (
               <div class="hero-sub">Rendimento em {monthLong(cur).split(" ")[0].toLowerCase()}{" "}
                 <b class="num">{now.updated ? `${signedMoney(now.yield)} (${pctText(now.pct)})` : "aguardando saldos"}</b></div>
@@ -103,7 +107,7 @@ export function Investments({ store }: { store: Store }) {
                           <span class="inv-dot" style={{ background: a.color }} />
                           <span class="what">
                             <span class="desc">{a.name}</span>
-                            <span class="sub">{ASSET_CLASS[assetClassOf(a)]}</span>
+                            <span class="sub">{ASSET_CLASS[assetClassOf(a)]}{netOf.get(a.id)?.informed ? ` · líquido ${money(netOf.get(a.id)!.net)}` : ""}</span>
                           </span>
                           <span class="right">
                             <span class="amount num">{money(bal.get(a.id) ?? 0)}</span>
@@ -245,13 +249,20 @@ export function ValuationSheet({ store, onClose }: { store: Store; onClose: () =
     return [a.id, v ? v.balance : investBalanceAt(data, a.id, dt)];
   }));
   const [values, setValues] = useState<Record<string, number>>(() => initialValues(cur, today));
+  // líquido (opcional): o já informado neste mês; 0 = não informado
+  const initialNet = (m: string) => Object.fromEntries(active.map((a) => [a.id, data.valuations.find((x) => x.accountId === a.id && x.month === m)?.net ?? 0]));
+  const [nets, setNets] = useState<Record<string, number>>(() => initialNet(cur));
+  const [error, setError] = useState<string | null>(null);
 
-  const pick = (m: string) => { setMonth(m); setValues(initialValues(m, m === cur ? today : lastDay(m))); };
+  const pick = (m: string) => { setMonth(m); setValues(initialValues(m, m === cur ? today : lastDay(m))); setNets(initialNet(m)); setError(null); };
 
   async function submit(e: Event) {
     e.preventDefault();
+    const bad = active.find((a) => (nets[a.id] ?? 0) > (values[a.id] ?? 0));
+    if (bad) return setError(`${bad.name}: o líquido não pode ser maior que o bruto.`);
     const recs: Valuation[] = active.map((a) => ({
       id: `val:${a.id}:${month}`, t: "valuation", accountId: a.id, month, date, balance: values[a.id] ?? 0, updatedAt: 0,
+      ...((nets[a.id] ?? 0) > 0 ? { net: nets[a.id] } : {}),
     }));
     await store.put(recs);
     onClose();
@@ -264,7 +275,7 @@ export function ValuationSheet({ store, onClose }: { store: Store; onClose: () =
         <button type="button" class={month === cur ? "on" : ""} onClick={() => pick(cur)}>Hoje ({monthShort(cur).split("/")[0]})</button>
         <button type="button" class={month !== cur ? "on" : ""} onClick={() => pick(addMonths(cur, -1))}>Fim de {monthShort(addMonths(cur, -1)).split("/")[0]}</button>
       </div>
-      <p class="muted small hint">Informe o saldo que o banco mostra. O rendimento desconta aplicações e resgates do período.</p>
+      <p class="muted small hint">Informe o saldo bruto que o banco mostra e, se quiser, o líquido (já descontados IR e taxas). O rendimento é calculado sobre o bruto e desconta aplicações e resgates do período.</p>
       {active.map((a) => {
         const prevEnd = lastDay(addMonths(month, -1));
         const firstVal = data.valuations.find((v) => v.accountId === a.id);
@@ -274,11 +285,17 @@ export function ValuationSheet({ store, onClose }: { store: Store; onClose: () =
         const y = start !== null && firstVal && firstVal.date <= date ? (values[a.id] ?? 0) - start - flows : null;
         return (
           <div key={a.id} class="val-row">
-            <MoneyInput label={a.name} value={values[a.id] ?? 0} onChange={(v) => setValues({ ...values, [a.id]: v })} />
+            <b class="val-name">{a.name}</b>
+            <div class="two">
+              <MoneyInput label="Bruto" value={values[a.id] ?? 0} onChange={(v) => { setValues({ ...values, [a.id]: v }); setError(null); }} />
+              <MoneyInput label="Líquido (opcional)" value={nets[a.id] ?? 0} onChange={(v) => { setNets({ ...nets, [a.id]: v }); setError(null); }} />
+            </div>
+            {(nets[a.id] ?? 0) > 0 && (nets[a.id] ?? 0) <= (values[a.id] ?? 0) && <small class="muted">IR e taxas: {money((values[a.id] ?? 0) - nets[a.id])}</small>}
             <small class="muted">{y === null ? "primeiro saldo: ponto de partida do rendimento" : `rendeu ${signedMoney(y)} no período${flows ? ` · aportes ${signedMoney(flows)}` : ""}`}</small>
           </div>
         );
       })}
+      {error && <p class="error" role="alert">{error}</p>}
     </Sheet>
   );
 }

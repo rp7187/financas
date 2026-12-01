@@ -45,6 +45,8 @@ Nenhuma versão nova pode perder ou tornar ilegível o que já foi gravado.
 - Investimento = conta `kind: "investment"` ou `"savings"`: fica fora do "disponível" (saldo total, previsto,
   simulação); aporte/resgate = transferência. Saldo vem do `valuation` (um por conta por mês, id fixo
   `val:<conta>:<mês>`) + movimentos depois dele; rendimento = saldo − saldo anterior − aportes líquidos.
+  `valuation.balance` = saldo bruto; `net?` = líquido (após IR/taxas, opcional). `investNetAt`: bruto − desconto do
+  último saldo com líquido. Rendimento sempre sobre o bruto; fôlego (saúde) usa o líquido.
 
 ## Fase 2: família + sincronização (`src/sync.ts`, `supabase/schema.sql`)
 
