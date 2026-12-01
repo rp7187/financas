@@ -1,7 +1,7 @@
 import { useState } from "preact/hooks";
 import type { Store } from "../app";
 import { todayISO } from "../dates";
-import { currentBalance } from "../engine";
+import { currentBalance, investNetAt } from "../engine";
 import { ACCOUNT_COLORS, ASSET_CLASS, BLACK, KIND_LABEL, isInvestAccount, money, uid, type Account, type AccountKind, type AssetClass, type Valuation } from "../model";
 import { MoneyInput, Sheet } from "./sheet";
 
@@ -26,7 +26,8 @@ export function AccountSheet({ store, account: target, onClose }: { store: Store
   const [bankId, setBankId] = useState(account?.bankId ?? "");
   const [assetClass, setAssetClass] = useState<AssetClass>(account?.assetClass ?? (target?.kind === "savings" ? "savings" : account ? "other" : "fixed"));
   const [defaultPay, setDefaultPay] = useState(!!account?.defaultPay);
-  const [startValue, setStartValue] = useState(0); // investimento novo: saldo de hoje
+  const [startValue, setStartValue] = useState(0); // investimento novo: saldo de hoje (bruto)
+  const [startNet, setStartNet] = useState(0); // líquido de hoje (opcional; 0 = não informado)
   const [error, setError] = useState<string | null>(null);
   const used = account ? store.data.txns.some((t) => t.accountId === account.id || t.toAccountId === account.id) || store.data.rules.some((r) => r.accountId === account.id) : false;
   const card = kind === "credit";
@@ -36,6 +37,7 @@ export function AccountSheet({ store, account: target, onClose }: { store: Store
   async function submit(e: Event) {
     e.preventDefault();
     if (!name.trim()) return setError(`Informe o nome do ${noun}.`);
+    if (invest && !account && startNet > startValue) return setError("O saldo líquido não pode ser maior que o bruto.");
     if (card) {
       if (!payFromId) return setError("Escolha a conta de onde sai o pagamento da fatura (cadastre uma conta antes).");
       if (!dayOk(closingDay)) return setError("Dia do fechamento: de 1 a 31.");
@@ -58,7 +60,7 @@ export function AccountSheet({ store, account: target, onClose }: { store: Store
     // investimento novo: o saldo de hoje vira o 1º saldo informado (ponto de partida do rendimento)
     if (invest && !account && startValue > 0) {
       const today = todayISO();
-      recs.push({ id: `val:${rec.id}:${today.slice(0, 7)}`, t: "valuation", accountId: rec.id, month: today.slice(0, 7), date: today, balance: startValue, updatedAt: 0 });
+      recs.push({ id: `val:${rec.id}:${today.slice(0, 7)}`, t: "valuation", accountId: rec.id, month: today.slice(0, 7), date: today, balance: startValue, ...(startNet > 0 ? { net: startNet } : {}), updatedAt: 0 });
     }
     await store.put(recs);
     onClose();
@@ -100,10 +102,17 @@ export function AccountSheet({ store, account: target, onClose }: { store: Store
           </label>
           <p class="muted small hint">A conta vinculada é usada nos aportes e resgates, e o saldo aparece junto dela em Contas.</p>
           {!account ? (
-            <MoneyInput label="Saldo hoje (o que o banco mostra)" value={startValue} onChange={setStartValue} />
+            <>
+              <div class="two">
+                <MoneyInput label="Saldo bruto hoje" value={startValue} onChange={(v) => { setStartValue(v); setError(null); }} />
+                <MoneyInput label="Líquido (opcional)" value={startNet} onChange={(v) => { setStartNet(v); setError(null); }} />
+              </div>
+              <p class="muted small hint">O que o banco mostra: bruto e, se quiser, o líquido (já descontados IR e taxas).{startNet > 0 && startNet <= startValue ? ` IR e taxas: ${money(startValue - startNet)}.` : ""}</p>
+            </>
           ) : (
             <div class="invest-actions">
-              <p class="muted small">Saldo agora: <b class="num">{money(currentBalance(store.data, account.id))}</b></p>
+              <p class="muted small">Saldo agora: <b class="num">{money(currentBalance(store.data, account.id))}</b>
+                {(() => { const n = investNetAt(store.data, account.id, todayISO()); return n.informed ? <> · líquido <b class="num">{money(n.net)}</b></> : null; })()}</p>
               <div class="two">
                 <button type="button" class="btn ghost" onClick={() => { onClose(); store.openTxn({ draft: true, type: "transfer", accountId: account.bankId || banks[0]?.id, toAccountId: account.id, description: `Aplicação ${account.name}` }); }}>Aplicar</button>
                 <button type="button" class="btn ghost" onClick={() => { onClose(); store.openTxn({ draft: true, type: "transfer", accountId: account.id, toAccountId: account.bankId || banks[0]?.id, description: `Resgate ${account.name}` }); }}>Resgatar</button>
