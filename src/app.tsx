@@ -4,7 +4,7 @@ import { DEFAULTS_VERSION, MERGES, PURPOSES, RENAMES, defaultRecords } from "./d
 import { indexData, type Data, type Item } from "./engine";
 import type { Category, Property, Rec, Vehicle } from "./model";
 import { thisMonth } from "./dates";
-import { MonthView } from "./components/month";
+import { MonthView, monthFilterAccount } from "./components/month";
 import { Accounts } from "./components/accounts";
 import { Analyses } from "./components/analyses";
 import { Settings } from "./components/settings";
@@ -234,7 +234,7 @@ export function App() {
       </main>
       <nav class="tabbar" aria-label="Navegação">
         {TABS.slice(0, 2).map((t) => <TabButton key={t.id} t={t} on={tab === t.id} go={() => { setTab(t.id); window.scrollTo(0, 0); }} />)}
-        <button type="button" class="plus" aria-label="Novo lançamento" onClick={() => openTxn({ draft: true })}><Icon name="plus" /></button>
+        <button type="button" class="plus" aria-label="Novo lançamento" onClick={() => { const acc = tab === "month" ? monthFilterAccount() : ""; openTxn({ draft: true, ...(acc ? { accountId: acc } : {}) }); }}><Icon name="plus" /></button>
         {TABS.slice(2).map((t) => <TabButton key={t.id} t={t} on={tab === t.id} go={() => { setTab(t.id); window.scrollTo(0, 0); }} />)}
       </nav>
       {txnSheet && <TxnSheet key={txnKey} store={store} target={txnSheet} onClose={() => setTxnSheet(null)} />}

@@ -1,5 +1,5 @@
 import { TagPills } from "./tag-input";
-import { useState } from "preact/hooks";
+import { useState, useEffect } from "preact/hooks";
 import type { Store } from "../app";
 import { addMonths, dayLabel, dayMonth, monthLong, thisMonth, todayISO } from "../dates";
 import { balanceByMonth, currentBalance, effect, monthItems, monthTotals, type Item } from "../engine";
@@ -12,6 +12,10 @@ import { Icon, AccountBadge } from "./icons";
 type View = "all" | "toPay" | "paid" | "income";
 const VIEW_LABEL: Record<View, string> = { all: "Tudo", toPay: "Falta pagar", paid: "Pago", income: "Receitas" };
 
+/** Conta/cartão filtrado na aba Mês (o "+" usa como conta do lançamento novo); "" = nenhum. */
+let filteredAccount = "";
+export const monthFilterAccount = () => filteredAccount;
+
 export function MonthView({ store }: { store: Store }) {
   const { data, month, setMonth } = store;
   const [accountId, setAccountId] = useState<string>("");
@@ -20,6 +24,8 @@ export function MonthView({ store }: { store: Store }) {
   const [text, setText] = useState("");
   const [toast, setToast] = useState<{ text: string; undo?: () => void; key: number } | null>(null);
   const acc = accountId || undefined;
+  filteredAccount = accountId;
+  useEffect(() => () => { filteredAccount = ""; }, []); // saiu da aba: volta ao padrão
   const all = monthItems(data, month);
   const items = acc ? all.filter(({ txn: t }) => t.accountId === acc || t.toAccountId === acc) : all;
   const tot = monthTotals(items, acc);
