@@ -200,7 +200,7 @@ export function MonthView({ store }: { store: Store }) {
       {!items.length && view === "all" && !q && (
         <div class="empty muted">
           <p>Nenhum lançamento em {monthLong(month).toLowerCase()}.</p>
-          <button type="button" class="btn brand" onClick={() => store.openTxn({ draft: true })}><Icon name="plus" />Novo lançamento</button>
+          <button type="button" class="btn brand" onClick={() => store.openTxn({ draft: true, ...(accountId ? { accountId } : {}) })}><Icon name="plus" />Novo lançamento</button>
         </div>
       )}
       {[...groups.entries()].sort((a, b) => b[0].localeCompare(a[0])).map(([date, list]) => {
