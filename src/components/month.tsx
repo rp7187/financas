@@ -2,11 +2,11 @@ import { TagPills } from "./tag-input";
 import { useState, useEffect } from "preact/hooks";
 import type { Store } from "../app";
 import { addMonths, dayLabel, dayMonth, monthLong, thisMonth, todayISO } from "../dates";
-import { balanceByMonth, currentBalance, effect, monthItems, monthTotals, type Item } from "../engine";
+import { balanceByMonth, bill, cardFutureCharges, currentBalance, effect, monthItems, monthTotals, type Item } from "../engine";
 import type { TxnDraft } from "./txn-sheet";
 import { JoinBanner } from "./family-sync";
 import { SwipeRow, UndoToast, type SwipeAction } from "./swipe";
-import { colorOf, money, signedMoney, uid, type Txn } from "../model";
+import { colorOf, money, signedMoney, uid, type Account, type Txn } from "../model";
 import { Icon, AccountBadge } from "./icons";
 
 type View = "all" | "toPay" | "paid" | "income";
@@ -34,6 +34,8 @@ export function MonthView({ store }: { store: Store }) {
   // faturas em aberto (compras já feitas no cartão que ainda vão sair da conta)
   const cardDebt = acc ? 0 : -data.accounts.filter((a) => data.cards.has(a.id)).reduce((s, a) => s + currentBalance(data, a.id), 0) || 0;
   const isCurrent = month === thisMonth();
+  const accObj = acc ? data.accounts.find((a) => a.id === acc) : undefined;
+  const cardAcc = accObj && data.cards.has(accObj.id) && accObj.closingDay && accObj.dueDay ? accObj : undefined;
   const today = todayISO();
   const ratio = tot.income > 0 ? tot.expense / tot.income : tot.expense > 0 ? 1.01 : 0;
   const toPay = tot.expense - tot.expensePaid + tot.bills;
@@ -121,9 +123,19 @@ export function MonthView({ store }: { store: Store }) {
           </div>
           <button type="button" class="glass-btn" aria-label="Próximo mês" onClick={() => setMonth(addMonths(month, 1))}><Icon name="chevR" /></button>
         </div>
-        <p class="hero-label">Saldo previsto no fim do mês</p>
-        <div class="hero-amount num">{money(projected)}</div>
-        {isCurrent && <div class="hero-sub">Saldo agora <b class="num">{money(now)}</b></div>}
+        {cardAcc ? <CardBillHero store={store} card={cardAcc} month={month} /> : acc && isCurrent ? (
+          <>
+            <p class="hero-label">Saldo atual · {accObj?.name}</p>
+            <div class="hero-amount num">{money(now)}</div>
+            <div class="hero-sub">Previsto no fim do mês <b class="num">{money(projected)}</b>{projected !== now ? ` (${projected > now ? "+" : "−"}${money(Math.abs(projected - now))} até lá)` : ""}</div>
+          </>
+        ) : (
+          <>
+            <p class="hero-label">{month < thisMonth() ? "Saldo no fim do mês" : "Saldo previsto no fim do mês"}{accObj ? ` · ${accObj.name}` : ""}</p>
+            <div class="hero-amount num">{money(projected)}</div>
+            {isCurrent && <div class="hero-sub">Saldo agora <b class="num">{money(now)}</b></div>}
+          </>
+        )}
         {isCurrent && cardDebt > 0 && <div class="hero-sub">Faturas em aberto <b class="num">{money(cardDebt)}</b> · livre <b class="num">{money(now - cardDebt)}</b></div>}
         {tot.estimate > 0 && <div class="hero-sub">Inclui <b class="num">{money(tot.estimate)}</b> de gastos variáveis previstos</div>}
         <div class="hero-tiles">
@@ -323,6 +335,30 @@ function Row({ store, it, accountId, onToggle }: { store: Store; it: Item; accou
         </span>
       </button>
     </div>
+  );
+}
+
+/** Topo da aba Mês com um cartão filtrado: a fatura que vence no mês (valor, situação e datas), a próxima e o limite. */
+function CardBillHero({ store, card, month }: { store: Store; card: Account; month: string }) {
+  const { data } = store;
+  const today = todayISO();
+  const b = bill(data, card, month);
+  const next = bill(data, card, addMonths(month, 1));
+  const shortName = (m: string) => monthLong(m).split(" ")[0].toLowerCase();
+  const debt = -currentBalance(data, card.id) + cardFutureCharges(data, card.id);
+  const status = !b ? null
+    : today < b.close ? { cls: "", text: `Aberta · fecha ${dayMonth(b.close)} · vence ${dayMonth(b.due)}` }
+    : b.remaining <= 0 ? { cls: "ok", text: `✓ Paga · venceu ${dayMonth(b.due)}` }
+    : { cls: b.due < today ? "late" : "", text: `Fechada em ${dayMonth(b.close)} · ${b.due < today ? "venceu" : "vence"} ${dayMonth(b.due)}` };
+  return (
+    <>
+      <p class="hero-label">Fatura de {shortName(month)} · {card.name}</p>
+      <div class="hero-amount num">{money(b?.total ?? 0)}</div>
+      {status ? <div class={`hero-sub bill-status ${status.cls}`}>{status.text}</div> : <div class="hero-sub">Sem compras nesta fatura</div>}
+      {b && b.paid > 0 && b.remaining > 0 && <div class="hero-sub">Já pago <b class="num">{money(b.paid)}</b> · falta <b class="num">{money(b.remaining)}</b></div>}
+      {next && next.total > 0 && <div class="hero-sub">Próxima fatura ({shortName(next.month)}) <b class="num">{money(next.total)}</b>{today < next.close ? " até agora" : ""} · fecha {dayMonth(next.close)}</div>}
+      {card.limit && month === thisMonth() ? <div class="hero-sub">Limite disponível <b class="num">{money(card.limit - debt)}</b> de {money(card.limit)}</div> : null}
+    </>
   );
 }
 

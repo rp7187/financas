@@ -1070,3 +1070,6 @@ html { zoom: var(--zoom); }
 
 .fix-val { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 14px; background: var(--surface-2); }
 .fix-val .money-field { background: var(--surface); }
+
+.hero-sub.bill-status { font-weight: 650; }
+.hero-sub.bill-status.late { color: #ffd2b8; }
