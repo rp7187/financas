@@ -2,9 +2,10 @@ import { useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
 import type { Store } from "../app";
 import { addMonths, monthDiff, monthLong, monthShort, thisMonth } from "../dates";
-import { balanceByMonth, byCategory, byProperty, byPurpose, byVehicle, expenseByNature, itemsFor, monthTotals, type Basis, type Item } from "../engine";
+import { balanceByMonth, byCategory, byProperty, byPurpose, byVehicle, expenseByNature, isOutlier, itemsFor, monthTotals, natureOf, type Basis, type Item, type Nature } from "../engine";
 import { PROPERTY_KIND, VEHICLE_KIND, colorOf, isInvestment, money, moneyCompact, reais, signedMoney } from "../model";
-import { FlowBalanceChart, NATURE_LABEL, NatureChart } from "./charts";
+import { FlowBalanceChart, NATURE_LABEL, NatureChart, type NatureFocus } from "./charts";
+import { variableNote } from "./variable-sheet";
 import { Icon, type IconName, AccountBadge } from "./icons";
 import { Simulator } from "./simulator";
 import { PageHead } from "./page-head";
@@ -50,6 +51,8 @@ export function Stats({ store, top, basis = "cash" }: { store: Store; top?: Comp
   const [flow, setFlow] = useState<"expense" | "income">("expense");
   const [table, setTable] = useState(false);
   const [natTable, setNatTable] = useState(false);
+  const [natSel, setNatSel] = useState<Nature | null>(null);
+  const [natFocus, setNatFocus] = useState<NatureFocus>("all");
   const [purTable, setPurTable] = useState(false);
   const [catSel, setCatSel] = useState<string | null>(null);
   const [propSel, setPropSel] = useState<string | null>(null);
@@ -93,8 +96,17 @@ export function Stats({ store, top, basis = "cash" }: { store: Store; top?: Comp
   // Fixas × parceladas × variáveis
   const nat = expenseByNature(items, acc);
   const natPrev = expenseByNature(prevItems, acc);
-  const natTotal = nat.fixed + nat.installment + nat.variable;
-  const natRows = chartMonths.map((m) => ({ month: m, ...expenseByNature(statsItems(data, m), acc) }));
+  // variáveis do período incluem a estimativa ainda não lançada (mês atual e futuros; só com todas as contas)
+  const natEst = tot.estimate;
+  const natShow = { ...nat, variable: nat.variable + natEst };
+  const natTotal = natShow.fixed + natShow.installment + natShow.variable;
+  // Evolução: até 6 meses antes de hoje (desde o 1º lançamento) e 5 meses à frente — real e previsto lado a lado
+  const evoStart = [addMonths(cur, -6), firstData].sort()[1];
+  const natRows = range(evoStart, monthDiff(evoStart, addMonths(cur, 5)) + 1).map((m) => {
+    const its = filterAcc(statsItems(data, m));
+    const outlier = its.filter(({ txn: t, estimate }) => !estimate && t.type === "expense" && natureOf(t) === "variable" && isOutlier(data, t)).reduce((s2, it) => s2 + it.txn.amount, 0);
+    return { month: m, ...expenseByNature(its, acc), estimate: monthTotals(its, acc).estimate, outlier };
+  });
 
   // Mês a mês
   const perMonth = chartMonths.map((m) => {
@@ -296,39 +308,56 @@ export function Stats({ store, top, basis = "cash" }: { store: Store; top?: Comp
         <CardHead icon="layers" tone="brand" title="Fixas × variáveis" sub="Fixas = recorrentes · parceladas = parcelas · variáveis = únicas" />
         {natTotal === 0 ? <p class="muted small">Sem despesas no período.</p> : (
           <>
-            <div class="stack" role="img" aria-label={(["fixed", "installment", "variable"] as const).map((k) => `${NATURE_LABEL[k]} ${pct(nat[k], natTotal)}%`).join(", ")}>
-              {(["fixed", "installment", "variable"] as const).filter((k) => nat[k] > 0).map((k) => <div key={k} class={`seg-${k}`} style={{ flexGrow: nat[k] }} />)}
+            <div class="stack" role="img" aria-label={(["fixed", "installment", "variable"] as const).map((k) => `${NATURE_LABEL[k]} ${pct(natShow[k], natTotal)}%`).join(", ")}>
+              {(["fixed", "installment", "variable"] as const).filter((k) => natShow[k] > 0).map((k) => <div key={k} class={`seg-${k}`} style={{ flexGrow: natShow[k] }} />)}
             </div>
             <div class="nat-tiles">
               {(["fixed", "installment", "variable"] as const).map((k) => (
-                <div key={k} class="nat-tile">
-                  <span class="nat-head"><i class={`sw ${k}`} />{NATURE_LABEL[k]}</span>
-                  <b class="num">{moneyCompact(nat[k])}</b>
-                  <small>{pct(nat[k], natTotal)}%{n > 1 ? ` · ${moneyCompact(Math.round(nat[k] / avgMonths))}/mês` : ""}</small>
+                <button key={k} type="button" class="nat-tile tap" onClick={() => setNatSel(k)} aria-label={`Ver o que entra em ${NATURE_LABEL[k]}`}>
+                  <span class="nat-head"><i class={`sw ${k}`} />{NATURE_LABEL[k]}<Icon name="chevR" class="nat-chev" /></span>
+                  <b class="num">{moneyCompact(natShow[k])}</b>
+                  <small>{pct(natShow[k], natTotal)}%{n > 1 ? ` · ${moneyCompact(Math.round(natShow[k] / avgMonths))}/mês` : ""}</small>
+                  {k === "variable" && natEst > 0 && <small>inclui {moneyCompact(natEst)} estimado</small>}
                   {natPrev.fixed + natPrev.installment + natPrev.variable > 0 && <Delta v={nat[k] - natPrev[k]} flow="expense" compact />}
-                </div>
+                </button>
               ))}
             </div>
             {tot.income > 0 && (
               <div class="insight">
                 <Icon name="sparkle" />
                 <p><b>{pct(nat.fixed + nat.installment, tot.income)}%</b> das receitas já estão comprometidas com fixas e parcelas
-                  (<span class="num">{money(nat.fixed + nat.installment)}</span>). As variáveis consomem <b>{pct(nat.variable, tot.income)}%</b>.</p>
+                  (<span class="num">{money(nat.fixed + nat.installment)}</span>). As variáveis consomem <b>{pct(natShow.variable, tot.income)}%</b>.</p>
               </div>
             )}
           </>
         )}
-        <div class="sub-head"><span>{n === 1 ? `6 meses até ${monthShort(start)}` : "Mês a mês"}</span>
+        <button type="button" class="var-line" onClick={() => store.openVariable()}>
+          <span class="avatar est" aria-hidden="true">≈</span>
+          <span class="grow">
+            <span>Variáveis nas previsões</span>
+            <small>{variableNote(data.variable)}</small>
+          </span>
+          <b class="num">{data.variable.avg ? `${moneyCompact(data.variable.avg)}/mês` : "—"}</b>
+          <Icon name="chevR" class="chev" />
+        </button>
+        <div class="sub-head"><span>Evolução · real e previsto</span>
           <button type="button" class="link" onClick={() => setNatTable(!natTable)}>{natTable ? "ocultar tabela" : "ver tabela"}</button></div>
-        <NatureChart rows={natRows} current={cur} />
+        <div class="seg wide small" role="group" aria-label="Mostrar no gráfico" style={{ marginBottom: "6px" }}>
+          {([["all", "Todas"], ["fixed", "Fixas"], ["installment", "Parcel."], ["variable", "Variáveis"]] as const).map(([k, l]) => (
+            <button key={k} type="button" class={natFocus === k ? "on" : ""} aria-pressed={natFocus === k} onClick={() => setNatFocus(k)}>{l}</button>
+          ))}
+        </div>
+        <NatureChart rows={natRows} current={cur} focus={natFocus} avg={data.variable.avg} />
         {natTable && (
           <div class="table-wrap">
             <table>
               <thead><tr><th>R$</th><th>Fixas</th><th>Parcel.</th><th>Variáveis</th><th>Total</th></tr></thead>
               <tbody>{natRows.map((r) => (
-                <tr key={r.month}><td>{monthShort(r.month)}</td><td>{reais(r.fixed)}</td><td>{reais(r.installment)}</td><td>{reais(r.variable)}</td><td>{reais(r.fixed + r.installment + r.variable)}</td></tr>
+                <tr key={r.month}><td>{monthShort(r.month)}{r.month > cur ? "°" : ""}</td><td>{reais(r.fixed)}</td><td>{reais(r.installment)}</td>
+                  <td>{reais(r.variable + r.estimate)}{r.estimate ? "*" : ""}</td><td>{reais(r.fixed + r.installment + r.variable + r.estimate)}</td></tr>
               ))}</tbody>
             </table>
+            <p class="muted small">° previsto · * inclui gastos variáveis estimados ({data.variable.avg ? `${money(data.variable.avg)}/mês` : "sem estimativa"}).</p>
           </div>
         )}
       </section>
@@ -357,7 +386,7 @@ export function Stats({ store, top, basis = "cash" }: { store: Store; top?: Comp
                   <td class={r.income - r.expense < 0 ? "expense" : ""}>{reais(r.income - r.expense)}</td><td>{reais(r.balance)}</td></tr>
               ))}</tbody>
             </table>
-            <p class="muted small">° meses futuros (previsto: recorrentes, parcelas, pendentes e gastos variáveis estimados{data.variable.months ? ` — média de ${money(data.variable.avg)}/mês` : ""}).{data.cards.size > 0 && " Despesas no cartão contam no mês da compra; no saldo, saem no vencimento da fatura."}</p>
+            <p class="muted small">° meses futuros (previsto: recorrentes, parcelas, pendentes e gastos variáveis estimados{data.variable.avg ? ` — ${money(data.variable.avg)}/mês` : ""}).{data.cards.size > 0 && " Despesas no cartão contam no mês da compra; no saldo, saem no vencimento da fatura."}</p>
           </div>
         )}
       </section>
@@ -372,6 +401,12 @@ export function Stats({ store, top, basis = "cash" }: { store: Store; top?: Comp
         <CategoryDetail store={store} propertyId={propSel} period={label}
           items={items.filter(({ txn: t, estimate }) => !estimate && t.type === "expense" && t.propertyId === propSel && (!acc || t.accountId === acc))}
           onClose={() => setPropSel(null)} />
+      )}
+
+      {natSel !== null && (
+        <CategoryDetail store={store} nature={natSel} period={label} estimate={natSel === "variable" ? natEst : 0}
+          items={items.filter(({ txn: t, estimate, bill }) => !estimate && !bill && t.type === "expense" && natureOf(t) === natSel && (!acc || t.accountId === acc))}
+          onClose={() => setNatSel(null)} />
       )}
 
       {vehSel !== null && (

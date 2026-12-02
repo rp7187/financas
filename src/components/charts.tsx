@@ -21,28 +21,56 @@ const barPath = (x: number, w: number, base: number, h: number) => {
   return `M${x},${base}V${base - h + r}Q${x},${base - h} ${x + r},${base - h}H${x + w - r}Q${x + w},${base - h} ${x + w},${base - h + r}V${base}Z`;
 };
 
-export type NatureRow = { month: string; fixed: number; installment: number; variable: number };
+export type NatureRow = { month: string; fixed: number; installment: number; variable: number; /** variáveis estimados ainda não lançados */ estimate: number; /** parte das variáveis que é gasto pontual (fora da média) */ outlier: number };
 const NATURE_ORDER = ["fixed", "installment", "variable"] as const;
 export const NATURE_LABEL = { fixed: "Fixas", installment: "Parceladas", variable: "Variáveis" } as const;
+export type NatureFocus = "all" | (typeof NATURE_ORDER)[number];
 
-/** Despesas por natureza, colunas empilhadas por mês (fixas embaixo; 2px de respiro entre segmentos). */
-export function NatureChart({ rows, current }: { rows: NatureRow[]; current: string }) {
-  const [sel, setSel] = useState<number | null>(null);
-  const W = 340, H = 140, left = 36, top = 10, bottom = 20, gap = 2;
-  const totals = rows.map((r) => r.fixed + r.installment + r.variable);
-  const max = niceMax(Math.max(...totals));
+/**
+ * Evolução das despesas por natureza: colunas empilhadas por mês (fixas embaixo; 2px de respiro), real até o mês
+ * atual e previsto depois (colunas mais claras). A estimativa de variáveis aparece hachurada no topo.
+ * Com uma natureza em foco, mostra só ela (escala própria) e, nas variáveis, a linha da média usada nas previsões.
+ */
+export function NatureChart({ rows, current, focus = "all", avg }: { rows: NatureRow[]; current: string; focus?: NatureFocus; avg?: number }) {
+  const [selRaw, setSel] = useState<number | null>(null);
+  const sel = selRaw !== null && selRaw < rows.length ? selRaw : null;
+  const W = 340, H = 150, left = 36, top = 12, bottom = 20, gap = 2;
+  const keys = focus === "all" ? NATURE_ORDER : ([focus] as const);
+  const withEst = keys.includes("variable" as never);
+  const withOut = withEst && rows.some((r) => r.outlier > 0);
+  const totals = rows.map((r) => keys.reduce((s, k) => s + r[k], 0) + (withEst ? r.estimate : 0));
+  const showAvg = focus === "variable" && !!avg;
+  const max = niceMax(Math.max(...totals, showAvg ? avg! : 0));
   const slot = (W - left) / rows.length;
   const bw = Math.min(30, slot - 10);
   const base = H - bottom;
   const scale = (base - top) / max;
   const s = sel !== null ? rows[sel] : null;
+  const fut = (m: string) => m > current;
+  const detail = (r: NatureRow) => {
+    const parts = keys.map((k) => `${NATURE_LABEL[k].toLowerCase()} ${money(r[k])}${k === "variable" && r.outlier ? ` (${money(r.outlier)} pontuais)` : ""}`);
+    if (withEst && r.estimate) parts.push(`+ ${money(r.estimate)} estimado`);
+    return `${monthLong(r.month)}${fut(r.month) ? " (previsto)" : r.month === current ? " (em andamento)" : ""}: ${parts.join(" · ")}`;
+  };
+  const avgY = showAvg ? base - avg! * scale : 0;
   return (
     <figure class="chart">
-      <div class="legend">{NATURE_ORDER.map((k) => <span key={k}><i class={`sw ${k}`} />{NATURE_LABEL[k]}</span>)}</div>
+      <div class="legend">
+        {keys.map((k) => <span key={k}><i class={`sw ${k}`} />{NATURE_LABEL[k]}</span>)}
+        {withOut && <span><i class="sw outlier" />Pontuais</span>}
+        {withEst && <span><i class="sw variable hatch" />Estimativa</span>}
+        {showAvg && <span><i class="sw dash" />Média nas previsões</span>}
+      </div>
       <p class="chart-detail" aria-live="polite">
-        {s ? <>{monthLong(s.month)}: fixas {money(s.fixed)} · parceladas {money(s.installment)} · variáveis {money(s.variable)}</> : "Toque num mês para ver os valores."}
+        {s ? detail(s) : <>Toque num mês para ver os valores.{rows.some((r) => fut(r.month)) ? " Colunas claras = previsão." : ""}</>}
       </p>
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={rows.map((r) => `${monthShort(r.month)}: fixas ${money(r.fixed)}, parceladas ${money(r.installment)}, variáveis ${money(r.variable)}`).join("; ")}>
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={rows.map(detail).join("; ")}>
+        <defs>
+          <pattern id="nat-hatch" patternUnits="userSpaceOnUse" width="5" height="5" patternTransform="rotate(45)">
+            <rect width="5" height="5" style={{ fill: "var(--variable)", opacity: 0.25 }} />
+            <rect width="2" height="5" style={{ fill: "var(--variable)" }} />
+          </pattern>
+        </defs>
         {[0, 0.5, 1].map((f) => (
           <g key={f}>
             <line x1={left} x2={W} y1={base - f * (base - top)} y2={base - f * (base - top)} class="grid" />
@@ -52,17 +80,22 @@ export function NatureChart({ rows, current }: { rows: NatureRow[]; current: str
         {rows.map((r, i) => {
           const x = left + i * slot + (slot - bw) / 2;
           let y = base;
-          const segs = NATURE_ORDER.map((k) => ({ k, h: r[k] * scale })).filter((g) => g.h > 0.5);
+          const segs: { k: string; h: number }[] = keys.map((k) => ({ k: k as string, h: (k === "variable" ? r[k] - r.outlier : r[k]) * scale }));
+          if (withEst) segs.push({ k: "outlier", h: r.outlier * scale });
+          if (withEst) segs.push({ k: "est", h: r.estimate * scale });
+          const vis = segs.filter((g) => g.h > 0.5);
           return (
-            <g key={r.month} class="hit" onClick={() => setSel(sel === i ? null : i)}>
+            <g key={r.month} class={`hit ${fut(r.month) ? "future" : ""}`} onClick={() => setSel(sel === i ? null : i)}>
               <rect x={left + i * slot} y={0} width={slot} height={H} fill="transparent" />
-              {segs.map((g, j) => {
-                const last = j === segs.length - 1;
+              {vis.map((g, j) => {
+                const last = j === vis.length - 1;
                 const h = Math.max(1, g.h - (j > 0 ? gap : 0));
                 const yTop = y - (j > 0 ? gap : 0) - h;
+                const cls = g.k === "est" ? "bar est" : `bar ${g.k}`;
+                const fill = g.k === "est" ? "url(#nat-hatch)" : undefined;
                 const el = last
-                  ? <path key={g.k} d={barPath(x, bw, yTop + h, h)} class={`bar ${g.k} ${sel === i ? "sel" : ""}`} />
-                  : <rect key={g.k} x={x} y={yTop} width={bw} height={h} class={`bar ${g.k} ${sel === i ? "sel" : ""}`} />;
+                  ? <path key={g.k} d={barPath(x, bw, yTop + h, h)} class={`${cls} ${sel === i ? "sel" : ""}`} fill={fill} />
+                  : <rect key={g.k} x={x} y={yTop} width={bw} height={h} class={`${cls} ${sel === i ? "sel" : ""}`} fill={fill} />;
                 y = yTop;
                 return el;
               })}
@@ -70,6 +103,12 @@ export function NatureChart({ rows, current }: { rows: NatureRow[]; current: str
             </g>
           );
         })}
+        {showAvg && (
+          <g class="avg-line">
+            <line x1={left} x2={W} y1={avgY} y2={avgY} />
+            <text x={W} y={avgY - 4} text-anchor="end">{moneyShort(avg!)}</text>
+          </g>
+        )}
       </svg>
     </figure>
   );

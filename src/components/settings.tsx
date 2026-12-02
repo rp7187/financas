@@ -6,6 +6,7 @@ import { byProperty, byVehicle, statsItems } from "../engine";
 import { PROPERTY_KIND, VEHICLE_KIND, colorOf, isInvestment, isRec, money, type Flow } from "../model";
 import { Icon } from "./icons";
 import { FamilySync } from "./family-sync";
+import { variableNote } from "./variable-sheet";
 import { getTheme, setTheme, type Theme } from "../theme";
 
 export function Settings({ store }: { store: Store }) {
@@ -126,6 +127,18 @@ export function Settings({ store }: { store: Store }) {
           <button type="button" class="chip add" onClick={() => store.openCategory({ type: flow })}>+ nova</button>
         </div>
       </section>
+
+      <p class="section-label">Previsões</p>
+      <ul class="ios-list">
+        <li>
+          <button type="button" class="ios-row" onClick={() => store.openVariable()}>
+            <span class="ic" aria-hidden="true">≈</span>
+            <span class="grow"><span>Gastos variáveis previstos</span><small>{variableNote(data.variable)}</small></span>
+            <span class="val num">{data.variable.avg ? `${money(data.variable.avg)}/mês` : "—"}</span>
+            <Icon name="chevR" class="chev" />
+          </button>
+        </li>
+      </ul>
 
       <p class="section-label">Família e sincronização</p>
       <FamilySync store={store} />

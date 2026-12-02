@@ -1,5 +1,5 @@
 import { addMonths, dateInMonth, daysInMonth, monthDiff, monthOf, thisMonth, todayISO } from "./dates";
-import { isCard, isInvestAccount, type Account, type Category, type Plan, type Property, type Rec, type Vehicle, type Rule, type Txn, type Valuation } from "./model";
+import { VAR_LIMIT_DEFAULT, isCard, isInvestAccount, type Prefs, type Account, type Category, type Plan, type Property, type Rec, type Vehicle, type Rule, type Txn, type Valuation } from "./model";
 
 /** Registros vivos (sem os excluídos), separados por tipo. */
 export type Data = {
@@ -18,12 +18,31 @@ export type Data = {
   investments: Set<string>;
   /** Saldos informados dos investimentos, por data. */
   valuations: Valuation[];
-  /** Estimativa de gastos variáveis por mês (média dos últimos meses fechados) e quantos meses entraram na média. */
-  variable: { avg: number; months: number };
+  /** Preferências da família (registro `prefs`; ausente = padrões). */
+  prefs: Prefs | null;
+  /** Estimativa de gastos variáveis por mês usada nas projeções (ver `variableAverage`). */
+  variable: Variable;
+};
+
+/** Como a estimativa de gastos variáveis foi formada. */
+export type Variable = {
+  /** Valor por mês usado nas projeções (0 = sem estimativa). */
+  avg: number;
+  /** Quantos meses fechados entraram na média (modo automático). */
+  months: number;
+  mode: "auto" | "fixed" | "off";
+  /** Meses usados na média (do mais antigo ao mais recente). */
+  base: string[];
+  /** Limite de gasto pontual (centavos; 0 = sem limite). */
+  limit: number;
+  /** Média sem tirar nada (para comparação). */
+  rawAvg: number;
+  /** Gastos deixados fora da média nos meses-base (acima do limite ou marcados como extraordinários). */
+  outliers: Txn[];
 };
 
 export function indexData(records: Rec[]): Data {
-  const d: Data = { accounts: [], categories: [], txns: [], rules: [], plans: [], properties: [], vehicles: [], ruleDone: new Set(), cards: new Set(), investments: new Set(), valuations: [], variable: { avg: 0, months: 0 } };
+  const d: Data = { accounts: [], categories: [], txns: [], rules: [], plans: [], properties: [], vehicles: [], ruleDone: new Set(), cards: new Set(), investments: new Set(), valuations: [], prefs: null, variable: NO_VARIABLE };
   for (const r of records) {
     if (r.t === "txn" && r.ruleId && r.ruleMonth) d.ruleDone.add(`${r.ruleId}|${r.ruleMonth}`);
     if (r.deleted) continue;
@@ -35,6 +54,7 @@ export function indexData(records: Rec[]): Data {
     else if (r.t === "property") d.properties.push(r);
     else if (r.t === "vehicle") d.vehicles.push(r);
     else if (r.t === "valuation") d.valuations.push(r);
+    else if (r.t === "prefs") d.prefs = r;
   }
   d.valuations.sort((a, b) => a.date.localeCompare(b.date) || a.month.localeCompare(b.month));
   d.accounts.sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.name.localeCompare(b.name, "pt-BR"));
@@ -65,29 +85,57 @@ export const monthKey = (it: Item) => it.cashMonth ?? it.txn.date.slice(0, 7);
 export const VARIABLE_MONTHS = 3;
 
 /** Gasto variável = despesa única (não recorrente, não parcela) de categoria que não é investimento. */
-function isVariableSpend(t: Txn, invest: Set<string>): boolean {
+export function isVariableSpend(t: Txn, invest: Set<string>): boolean {
   return t.type === "expense" && !t.noStats && !t.ruleId && !t.planId && !(t.categoryId && invest.has(t.categoryId));
 }
-const investIds = (d: Data) => new Set(d.categories.filter((c) => c.purpose === "investment").map((c) => c.id));
+export const investIds = (d: Data) => new Set(d.categories.filter((c) => c.purpose === "investment").map((c) => c.id));
 
-/** Média mensal de gastos variáveis nos últimos meses fechados (só meses desde o 1º lançamento). */
-function variableAverage(d: Data): { avg: number; months: number } {
-  const cur = thisMonth();
-  const first = [...d.txns.map((t) => monthOf(t.date)), ...d.rules.map((r) => r.startMonth)].sort()[0];
-  if (!first) return { avg: 0, months: 0 };
-  const months = Array.from({ length: VARIABLE_MONTHS }, (_, i) => addMonths(cur, -(i + 1))).filter((m) => m >= first);
-  if (!months.length) return { avg: 0, months: 0 };
-  const set = new Set(months);
-  const invest = investIds(d);
-  const total = d.txns.filter((t) => set.has(monthOf(t.date)) && isVariableSpend(t, invest)).reduce((s, t) => s + t.amount, 0);
-  return { avg: Math.round(total / months.length), months: months.length };
+const NO_VARIABLE: Variable = { avg: 0, months: 0, mode: "auto", base: [], limit: VAR_LIMIT_DEFAULT, rawAvg: 0, outliers: [] };
+
+/** Limite de gasto pontual em vigor (centavos; 0 = sem limite). */
+export const varLimitOf = (d: Data) => d.prefs?.varLimit ?? VAR_LIMIT_DEFAULT;
+
+/** Gasto pontual: fica fora da média (marcado como extraordinário ou acima do limite). */
+export function isOutlier(d: Data, t: Txn, limit = varLimitOf(d)): boolean {
+  return !!t.unusual || (limit > 0 && t.amount > limit);
 }
 
-/** Quanto da estimativa ainda falta no mês (média − variáveis já lançados no mês); 0 em meses passados. */
+/** Meses fechados que entram na média: os últimos `VARIABLE_MONTHS`, só desde o 1º lançamento. */
+export function variableBaseMonths(d: Data): string[] {
+  const cur = thisMonth();
+  const first = [...d.txns.map((t) => monthOf(t.date)), ...d.rules.map((r) => r.startMonth)].sort()[0];
+  if (!first) return [];
+  return Array.from({ length: VARIABLE_MONTHS }, (_, i) => addMonths(cur, -(VARIABLE_MONTHS - i))).filter((m) => m >= first);
+}
+
+/**
+ * Estimativa mensal de gastos variáveis: média dos últimos meses fechados sem os gastos pontuais
+ * (modo automático), um valor fixo escolhido pela família ou nenhuma.
+ */
+export function variableAverage(d: Data, prefs: Partial<Prefs> | null = d.prefs): Variable {
+  const limit = prefs?.varLimit ?? VAR_LIMIT_DEFAULT;
+  const mode = prefs?.varMode ?? "auto";
+  const base = variableBaseMonths(d);
+  const set = new Set(base);
+  const invest = investIds(d);
+  const spend = d.txns.filter((t) => set.has(monthOf(t.date)) && isVariableSpend(t, invest));
+  const outliers = spend.filter((t) => isOutlier(d, t, limit)).sort((a, b) => b.amount - a.amount);
+  const total = spend.reduce((s, t) => s + t.amount, 0);
+  const kept = total - outliers.reduce((s, t) => s + t.amount, 0);
+  const n = base.length;
+  const auto = n ? Math.round(kept / n) : 0;
+  const avg = mode === "off" ? 0 : mode === "fixed" ? Math.max(0, prefs?.varFixed ?? 0) : auto;
+  return { avg, months: n, mode, base, limit, rawAvg: n ? Math.round(total / n) : 0, outliers };
+}
+
+/**
+ * Quanto da estimativa ainda falta no mês (estimativa − variáveis já lançados no mês); 0 em meses passados.
+ * Gastos pontuais do mês não "consomem" a estimativa (são extras).
+ */
 export function estimateFor(d: Data, month: string): { amount: number; spent: number } {
   if (month < thisMonth() || d.variable.avg <= 0) return { amount: 0, spent: 0 };
   const invest = investIds(d);
-  const spent = d.txns.filter((t) => monthOf(t.date) === month && isVariableSpend(t, invest)).reduce((s, t) => s + t.amount, 0);
+  const spent = d.txns.filter((t) => monthOf(t.date) === month && isVariableSpend(t, invest) && !isOutlier(d, t)).reduce((s, t) => s + t.amount, 0);
   return { amount: Math.max(0, d.variable.avg - spent), spent };
 }
 

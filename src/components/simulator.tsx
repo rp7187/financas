@@ -159,7 +159,7 @@ export function Simulator({ store }: { store: Store }) {
               <SimChart rows={rows} />
               <p class="muted small">
                 Projeção a partir do saldo atual, com recorrentes, parcelas, faturas e gastos variáveis estimados
-                ({data.variable.months ? `média de ${money(data.variable.avg)}/mês` : "sem histórico ainda"}). Médias de renda e despesas nos {perM.length} primeiros meses da simulação.
+                ({data.variable.avg ? `${money(data.variable.avg)}/mês` : "sem estimativa"}). Médias de renda e despesas nos {perM.length} primeiros meses da simulação.
               </p>
               <button type="button" class="btn brand wide" onClick={launch}><Icon name="plus" />Lançar de verdade</button>
             </>

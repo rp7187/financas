@@ -1073,3 +1073,41 @@ html { zoom: var(--zoom); }
 
 .hero-sub.bill-status { font-weight: 650; }
 .hero-sub.bill-status.late { color: #ffd2b8; }
+
+/* ---------- Gastos variáveis previstos ---------- */
+.nat-tile.tap { border: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.nat-tile.tap:active { filter: brightness(0.96); }
+.nat-chev { width: 13px; height: 13px; margin-left: auto; color: var(--muted); }
+.var-line { width: 100%; display: flex; align-items: center; gap: 10px; margin-top: 12px; padding: 11px 12px; border-radius: 16px; border: 1.5px dashed var(--surface-3); background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.var-line .grow { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 14px; font-weight: 600; }
+.var-line .grow small { font-size: 12.5px; font-weight: 400; color: var(--muted); }
+.var-line b { font-size: 15px; white-space: nowrap; }
+.var-line .chev { width: 16px; height: 16px; color: var(--muted); flex: none; }
+.var-line .avatar.est { width: 32px; height: 32px; flex: none; }
+.sw.hatch { background: repeating-linear-gradient(45deg, var(--variable) 0 2px, color-mix(in srgb, var(--variable) 25%, transparent) 2px 5px); border-radius: 3px; }
+.sw.dash { width: 14px; height: 0; border-radius: 0; border-top: 2px dashed var(--text-2); vertical-align: middle; }
+.sw.big { width: 14px; height: 14px; border-radius: 4px; margin-right: 8px; }
+.legend { flex-wrap: wrap; row-gap: 4px; }
+.hit.future .bar { opacity: 0.5; }
+.bar.est { stroke: var(--variable); stroke-width: 0.6; }
+.avg-line line { stroke: var(--text-2); stroke-width: 1.2; stroke-dasharray: 4 3; }
+.avg-line text { fill: var(--text-2); font-size: 10px; font-weight: 650; }
+.pill.out { background: color-mix(in srgb, var(--variable) 16%, var(--surface)); color: var(--variable); }
+.var-hero { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 14px; margin-bottom: 10px; border-radius: 18px; background: var(--surface-2); text-align: center; }
+.var-hero span { font-size: 13px; color: var(--text-2); font-weight: 600; }
+.var-hero b { font-size: 26px; }
+.var-hero small { font-size: 12.5px; color: var(--muted); }
+.var-calc { background: var(--surface-2); border-radius: 14px; padding: 4px 12px; }
+.var-calc div { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; font-size: 14px; }
+.var-calc div + div { border-top: 1px solid var(--border); }
+.var-calc .tot { font-weight: 700; }
+.var-warn { margin: 10px 0 0; padding: 9px 12px; border-radius: 12px; background: var(--warn-bg); color: var(--warn); font-size: 13px; }
+.var-cats { list-style: none; margin: 10px 0 0; padding: 0; }
+.var-cats li { display: flex; align-items: center; gap: 10px; padding: 7px 0; font-size: 14px; }
+.var-cats li + li { border-top: 1px solid var(--border); }
+.var-cats .grow { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.var-cats .grow small { color: var(--muted); font-size: 12px; }
+.var-cats .avatar { width: 30px; height: 30px; font-size: 15px; flex: none; }
+.row.estimate .row-main { display: flex; align-items: center; justify-content: space-between; flex: 1; min-width: 0; }
+.sw.outlier, .bar.outlier { background: color-mix(in srgb, var(--variable) 40%, var(--surface)); fill: color-mix(in srgb, var(--variable) 40%, var(--surface)); }
+.bar.outlier { stroke: var(--variable); stroke-width: 0.8; stroke-dasharray: 2 2; }

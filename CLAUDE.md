@@ -39,6 +39,11 @@ Nenhuma versão nova pode perder ou tornar ilegível o que já foi gravado.
   comprometido (fixas + parcelas, inclusive de investimento) no período do Painel, fôlego hoje
   (contas − faturas + investimentos de resgate rápido `LIQUID`) e ponto mais baixo do saldo nos próximos 12 meses;
   sempre na visão de caixa e com todas as contas. Metas em `TARGETS`.
+- Estimativa de gastos variáveis (`variableAverage`, `d.variable`): média dos últimos meses fechados de despesas avulsas,
+  sem os gastos pontuais (`isOutlier`: acima do limite `varLimit`, padrão R$ 1.000, ou `unusual: true` no lançamento —
+  "Gasto extraordinário", opcional). Gastos pontuais do mês também não descontam da estimativa. Modo e valores ficam no
+  registro `t: "prefs"` (id fixo `prefs`, sincroniza; versões antigas o ignoram): `varMode` auto/fixed/off, `varFixed`, `varLimit`.
+  Tela `VariableSheet` (linha da estimativa no Mês, cartão Fixas × variáveis, Ajustes → Previsões).
 - Versão servida fora do github.io (teste local) sincroniza só para baixo (`sync.READ_ONLY`).
 - Tags = `tags?: string[]` (opcional) em lançamento/recorrente/parcelado (texto livre; `allTags` lista as usadas).
   Busca da aba Mês e dos Relatórios encontra por tag; Relatórios têm filtro "Tags" ("" = sem tag).

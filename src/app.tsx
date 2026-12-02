@@ -14,6 +14,7 @@ import { AccountSheet, type AccountTarget } from "./components/account-sheet";
 import { CategorySheet } from "./components/category-sheet";
 import { PropertySheet } from "./components/property-sheet";
 import { VehicleSheet } from "./components/vehicle-sheet";
+import { VariableSheet } from "./components/variable-sheet";
 import { Icon, type IconName } from "./components/icons";
 import { Investments, ValuationSheet } from "./components/investments";
 import * as sync from "./sync";
@@ -43,6 +44,8 @@ export type Store = {
   from: Tab;
   /** Atualizar os saldos dos investimentos (mês). */
   openValuations: () => void;
+  /** Gastos variáveis previstos: como a estimativa é calculada e o modo. */
+  openVariable: () => void;
 };
 
 export type Tab = "month" | "accounts" | "stats" | "invest" | "settings";
@@ -148,6 +151,7 @@ export function App() {
   const [categorySheet, setCategorySheet] = useState<Category | { type: Category["type"] } | null>(null);
   const [propertySheet, setPropertySheet] = useState<Property | null | undefined>(undefined);
   const [vehicleSheet, setVehicleSheet] = useState<Vehicle | null | undefined>(undefined);
+  const [variableSheet, setVariableSheet] = useState(false);
   const [syncState, setSyncState] = useState<sync.SyncState>(sync.getState());
 
   useEffect(() => {
@@ -223,6 +227,7 @@ export function App() {
     openCategory: setCategorySheet,
     openProperty: setPropertySheet,
     openVehicle: setVehicleSheet,
+    openVariable: () => setVariableSheet(true),
     go: (t) => { if (t === "settings") setFrom(tab); setTab(t); window.scrollTo(0, 0); },
     from,
     openValuations: () => setValuations(true),
@@ -248,6 +253,7 @@ export function App() {
       {valuations && <ValuationSheet store={store} onClose={() => setValuations(false)} />}
       {propertySheet !== undefined && <PropertySheet store={store} property={propertySheet} onClose={() => setPropertySheet(undefined)} />}
       {vehicleSheet !== undefined && <VehicleSheet store={store} vehicle={vehicleSheet} onClose={() => setVehicleSheet(undefined)} />}
+      {variableSheet && <VariableSheet store={store} onClose={() => setVariableSheet(false)} />}
     </>
   );
 }

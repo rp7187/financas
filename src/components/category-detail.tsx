@@ -1,7 +1,8 @@
 import { TagPills } from "./tag-input";
 import type { Store } from "../app";
 import { dayMonth, monthLong } from "../dates";
-import type { Data, Item } from "../engine";
+import { isOutlier, type Data, type Item, type Nature } from "../engine";
+import { NATURE_LABEL } from "./charts";
 import { PROPERTY_KIND, VEHICLE_KIND, colorOf, money } from "../model";
 import { Sheet } from "./sheet";
 
@@ -9,8 +10,13 @@ import { Sheet } from "./sheet";
  * Detalhe de uma categoria nas Análises: os lançamentos que formam o total (mesmo período e conta da tela).
  * Inclui recorrentes previstos (entram no total). Tocar num lançamento abre a edição.
  */
-export function CategoryDetail({ store, categoryId, propertyId, vehicleId, items, period, onClose }: {
-  store: Store; categoryId?: string; propertyId?: string; vehicleId?: string; items: Item[]; period: string; onClose: () => void;
+export function CategoryDetail({ store, categoryId, propertyId, vehicleId, nature, estimate = 0, items, period, onClose }: {
+  store: Store; categoryId?: string; propertyId?: string; vehicleId?: string;
+  /** Detalhe de fixas/parceladas/variáveis (Fixas × variáveis): mostra a categoria em cada linha. */
+  nature?: Nature;
+  /** Estimativa de variáveis ainda não lançados no período (só informada no resumo). */
+  estimate?: number;
+  items: Item[]; period: string; onClose: () => void;
 }) {
   const { data } = store;
   const cat = categoryId !== undefined ? data.categories.find((c) => c.id === categoryId) : undefined;
@@ -18,6 +24,7 @@ export function CategoryDetail({ store, categoryId, propertyId, vehicleId, items
   const vehicle = vehicleId ? data.vehicles.find((v) => v.id === vehicleId) : undefined;
   // imóvel/veículo: cabeçalho com o emoji do tipo e a categoria de cada despesa na linha
   const prop = property ? { ...property, emoji: PROPERTY_KIND[property.kind].emoji } : vehicle ? { ...vehicle, emoji: VEHICLE_KIND[vehicle.kind].emoji } : undefined;
+  const showCat = !!prop || !!nature;
   const list = [...items].sort((a, b) => b.txn.date.localeCompare(a.txn.date) || b.txn.amount - a.txn.amount);
   const total = list.reduce((s, it) => s + it.txn.amount, 0);
   const months = new Map<string, Item[]>();
@@ -26,7 +33,9 @@ export function CategoryDetail({ store, categoryId, propertyId, vehicleId, items
   const sign = cat?.type === "income" ? "+" : "−";
 
   return (
-    <Sheet title={prop
+    <Sheet title={nature
+        ? <span class="cat-title"><i class={`sw big ${nature}`} aria-hidden="true" />{NATURE_LABEL[nature]}</span>
+        : prop
         ? <span class="cat-title"><span class={`avatar ${colorOf(prop)}`} aria-hidden="true">{prop.emoji}</span>{prop.name}</span>
         : <span class="cat-title"><span class={`avatar ${colorOf({ id: categoryId ?? "", color: cat?.color })}`} aria-hidden="true">{cat?.emoji ?? "•"}</span>{cat?.name ?? "Sem categoria"}</span>}
       onClose={onClose} onSubmit={(e) => { e.preventDefault(); onClose(); }}
@@ -35,6 +44,8 @@ export function CategoryDetail({ store, categoryId, propertyId, vehicleId, items
         <span>{period} · {list.length} lançamento{list.length === 1 ? "" : "s"}</span>
         <b class="num">{money(total)}</b>
       </div>
+      {estimate > 0 && <p class="muted small hint">Além disso, {money(estimate)} de gastos variáveis estimados (ainda não lançados) entram no total do período.</p>}
+      {nature === "variable" && list.some((it) => isOutlier(data, it.txn)) && <p class="muted small hint">“fora da média” = gasto pontual: conta nas análises, mas não na estimativa usada nas previsões.</p>}
       {[...months.entries()].map(([m, its]) => (
         <section key={m}>
           {multi && (
@@ -44,7 +55,7 @@ export function CategoryDetail({ store, categoryId, propertyId, vehicleId, items
             {its.map((it) => {
               const t = it.txn;
               const acc = data.accounts.find((a) => a.id === t.accountId);
-              const c = prop ? data.categories.find((x) => x.id === t.categoryId) : undefined;
+              const c = showCat ? data.categories.find((x) => x.id === t.categoryId) : undefined;
               const extra = (c ? ` · ${c.emoji} ${c.name}` : "") + (it.plan ? ` · ${t.installment}/${it.plan.count}` : it.rule ? " · mensal" : "");
               return (
                 <li key={t.id}>
@@ -57,6 +68,7 @@ export function CategoryDetail({ store, categoryId, propertyId, vehicleId, items
                     <span class="right">
                       <span class={`amount num ${t.type}`}>{sign}{money(t.amount)}</span>
                       <AssetTags data={data} t={t} skip={propertyId ?? vehicleId} />
+                      {nature === "variable" && isOutlier(data, t) && <span class="pill out">fora da média</span>}
                       {it.virtual ? <span class="pill">previsto</span> : !t.paid && !data.cards.has(t.accountId) ? <span class="pill">pendente</span> : null}
                     </span>
                   </button>

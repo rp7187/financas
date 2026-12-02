@@ -5,6 +5,7 @@ import { addMonths, dayLabel, dayMonth, monthLong, thisMonth, todayISO } from ".
 import { balanceByMonth, bill, cardFutureCharges, currentBalance, effect, monthItems, monthTotals, type Item } from "../engine";
 import type { TxnDraft } from "./txn-sheet";
 import { JoinBanner } from "./family-sync";
+import { variableNote } from "./variable-sheet";
 import { SwipeRow, UndoToast, type SwipeAction } from "./swipe";
 import { colorOf, money, signedMoney, uid, type Account, type Txn } from "../model";
 import { Icon, AccountBadge } from "./icons";
@@ -285,16 +286,16 @@ function Row({ store, it, accountId, onToggle }: { store: Store; it: Item; accou
     return (
       <div class="row estimate">
         <span class="avatar est" aria-hidden="true">≈</span>
-        <div class="row-main static">
+        <button type="button" class="row-main" onClick={() => store.openVariable()} aria-label="Ver como a estimativa é calculada">
           <span class="what">
             <span class="desc">{t.description}</span>
-            <span class="sub">média de {money(v.avg)}/mês ({v.months === 1 ? "último mês" : `últimos ${v.months} meses`}){v.avg > t.amount ? ` · já lançado ${money(v.avg - t.amount)}` : ""}</span>
+            <span class="sub">{money(v.avg)}/mês · {variableNote(v)}{v.avg > t.amount ? ` · já lançado ${money(v.avg - t.amount)}` : ""}</span>
           </span>
           <span class="right">
             <span class="amount num expense">−{money(t.amount)}</span>
             <span class="pill">estimativa</span>
           </span>
-        </div>
+        </button>
       </div>
     );
   }

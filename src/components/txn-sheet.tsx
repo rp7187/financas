@@ -1,7 +1,7 @@
 import { useState } from "preact/hooks";
 import type { Store } from "../app";
 import { addMonths, addMonthsToDate, dayMonth, monthLong, monthOf, thisMonth, todayISO } from "../dates";
-import { allTags, bill, billMonthOf, type Item } from "../engine";
+import { allTags, bill, billMonthOf, varLimitOf, type Item } from "../engine";
 import { isCard, isInvestAccount, money, splitInstallments, uid, type Account, type Flow, type Plan, type Rule, type Txn } from "../model";
 import { MoneyInput, Sheet } from "./sheet";
 import { Icon } from "./icons";
@@ -44,6 +44,7 @@ export function TxnSheet({ store, target, onClose }: { store: Store; target: Ite
   const [propertyId, setPropertyId] = useState(t?.propertyId ?? draft?.propertyId ?? "");
   const [vehicleId, setVehicleId] = useState(t?.vehicleId ?? draft?.vehicleId ?? "");
   const [noStats, setNoStats] = useState(!!(t?.noStats ?? draft?.noStats));
+  const [unusual, setUnusual] = useState(!!t?.unusual);
   const [tags, setTags] = useState<string[]>(t?.tags ?? draft?.tags ?? []);
   const [tagText, setTagText] = useState("");
   const [knownTags] = useState(() => allTags(data));
@@ -106,6 +107,8 @@ export function TxnSheet({ store, target, onClose }: { store: Store; target: Ite
   const custom = !!customDates && customDates.length === n;
   const planShape = () => ({ every: every > 1 ? every : undefined, dates: custom ? schedule : undefined });
   /** Lançamento único já gravado: pode virar mensal (o próprio lançamento vira o 1º mês confirmado). */
+  // gasto extraordinário: só despesa única (parcelas e recorrentes já não entram na média de variáveis)
+  const canUnusual = type === "expense" && repeat === "once" && !item?.rule && !item?.plan && !item?.bill && !item?.txn.ruleId && !item?.txn.planId;
   const canMakeMonthly = !!item && !item.virtual && !item.rule && !item.plan && !item.bill && !item.txn.ruleId && !item.txn.planId && type !== "transfer";
 
   function validate(): string | null {
@@ -130,6 +133,7 @@ export function TxnSheet({ store, target, onClose }: { store: Store; target: Ite
     propertyId: type === "expense" && propertyId ? propertyId : undefined,
     vehicleId: type === "expense" && vehicleId ? vehicleId : undefined,
     noStats: type !== "transfer" && noStats ? true : undefined,
+    unusual: canUnusual && unusual ? true : undefined,
     tags: finalTags(),
   });
 
@@ -436,6 +440,13 @@ export function TxnSheet({ store, target, onClose }: { store: Store; target: Ite
         <label class="toggle">
           <input type="checkbox" checked={noStats} onChange={(e) => setNoStats(e.currentTarget.checked)} />
           <span>Excluir das estatísticas<small class="toggle-hint">Não entra no Painel nem nos Relatórios; continua no saldo.</small></span>
+        </label>
+      )}
+
+      {canUnusual && !noStats && (
+        <label class="toggle">
+          <input type="checkbox" checked={unusual} onChange={(e) => setUnusual(e.currentTarget.checked)} />
+          <span>Gasto extraordinário<small class="toggle-hint">Fica fora da média de gastos variáveis usada nas previsões; continua nas análises.{varLimitOf(data) > 0 && amount > varLimitOf(data) ? ` (Acima de ${money(varLimitOf(data))} já fica fora automaticamente.)` : ""}</small></span>
         </label>
       )}
 

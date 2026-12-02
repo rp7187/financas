@@ -119,6 +119,7 @@ export type Txn = Base & {
   billFor?: string; // pagamento de fatura: "AAAA-MM" do vencimento da fatura paga (transferência para o cartão)
   noStats?: boolean; // fora das estatísticas (Painel e Relatórios); continua no saldo
   tags?: string[]; // etiquetas livres (ex.: motivo); ausente = nenhuma
+  unusual?: boolean; // gasto extraordinário: fora da média de variáveis (projeções); continua nas análises
 };
 
 /** Recorrente mensal: gera um lançamento previsto por mês (sem gravar nada até ser confirmado/ajustado). */
@@ -176,7 +177,24 @@ export const VEHICLE_KIND: Record<VehicleKind, { label: string; emoji: string }>
   other: { label: "Outro", emoji: "🚙" },
 };
 
-export type Rec = Account | Category | Txn | Rule | Plan | Property | Vehicle | Valuation;
+/**
+ * Preferências da família (um registro só, id fixo `prefs`): sincroniza entre aparelhos.
+ * Versões antigas ignoram `t: "prefs"` (o `isRec` filtra).
+ */
+export type Prefs = Base & {
+  t: "prefs";
+  /** Estimativa de gastos variáveis: média automática (padrão), valor fixo ou desligada. */
+  varMode?: "auto" | "fixed" | "off";
+  /** Valor fixo por mês (modo "fixed"), em centavos. */
+  varFixed?: number;
+  /** Modo automático: despesas avulsas acima deste valor ficam fora da média (centavos; 0 = sem limite; ausente = padrão). */
+  varLimit?: number;
+};
+export const PREFS_ID = "prefs";
+/** Limite padrão para gasto pontual na média de variáveis: R$ 1.000. */
+export const VAR_LIMIT_DEFAULT = 100_000;
+
+export type Rec = Account | Category | Txn | Rule | Plan | Property | Vehicle | Valuation | Prefs;
 
 export const PROPERTY_KIND: Record<PropertyKind, { label: string; emoji: string }> = {
   apartment: { label: "Apartamento", emoji: "🏢" },
@@ -248,5 +266,5 @@ export function isRec(x: unknown): x is Rec {
   if (!x || typeof x !== "object") return false;
   const r = x as Record<string, unknown>;
   return typeof r.id === "string" && typeof r.updatedAt === "number" &&
-    ["account", "category", "txn", "rule", "plan", "property", "vehicle", "valuation"].includes(r.t as string);
+    ["account", "category", "txn", "rule", "plan", "property", "vehicle", "valuation", "prefs"].includes(r.t as string);
 }
