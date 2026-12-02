@@ -30,6 +30,8 @@ const CATS: [string, string, Flow, string][] = [
   ["cafe", "Cafezinho", "expense", "☕"], // versão 10
   ["visitas", "Receber visitas", "expense", "🫂"], // versão 10
   ["celebracoes", "Celebrações em casa", "expense", "🥂"], // versão 10
+  ["doacoes", "Doações", "expense", "💝"], // versão 11
+  ["viagens", "Viagens e passeios", "expense", "✈️"], // versão 11
   ["salario", "Salário", "income", "💼"],
   ["13-ferias", "13º e férias", "income", "🏖️"],
   ["extra", "Extra/freelance", "income", "✨"],
@@ -50,7 +52,7 @@ CATS.filter((c) => c[2] === "income").forEach((c, i) => { DEFAULT_COLOR_ORDER[in
  * Versão dos dados iniciais. Ao acrescentar um padrão novo, suba o número: aparelhos que já usam o app
  * recebem só o que falta (por id — um padrão excluído pelo usuário tem marca de exclusão e não volta).
  */
-export const DEFAULTS_VERSION = 10; // 3: categoria do usuário com mesmo nome de um padrão é substituída pelo padrão
+export const DEFAULTS_VERSION = 11; // 3: categoria do usuário com mesmo nome de um padrão é substituída pelo padrão
 // 4: "Farmácia" unificada em "Saúde e farmácia"; "Lazer" → "Lazer e hobbies" (ver MERGES/RENAMES)
 // 5: "Transporte e combustível" → "Veículos, combustível e transporte"
 // 6: Investimentos e Educação classificadas como investimento (ver PURPOSES)
