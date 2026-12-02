@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "preact/hooks";
 import * as db from "./db";
-import { DEFAULTS_VERSION, MERGES, PURPOSES, RENAMES, defaultRecords } from "./defaults";
+import { DEFAULTS_VERSION, EMOJIS, MERGES, PURPOSES, RENAMES, defaultRecords } from "./defaults";
 import { indexData, type Data, type Item } from "./engine";
 import type { Category, Property, Rec, Vehicle } from "./model";
 import { thisMonth } from "./dates";
@@ -106,6 +106,11 @@ async function migrateDefaults(rs: Rec[], version: number): Promise<Rec[]> {
     if (version >= n.since) continue;
     const c = cur(n.id);
     if (c && c.t === "category" && !c.deleted && c.name.trim() === n.from) changes.set(c.id, { ...c, name: n.to, updatedAt: now });
+  }
+  for (const e of EMOJIS) {
+    if (version >= e.since) continue;
+    const c = cur(e.id);
+    if (c && c.t === "category" && !c.deleted && c.emoji === e.from) changes.set(c.id, { ...c, emoji: e.to, updatedAt: now });
   }
   for (const p of PURPOSES) {
     if (version >= p.since) continue;

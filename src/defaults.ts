@@ -28,7 +28,7 @@ const CATS: [string, string, Flow, string][] = [
   ["pelucia", "Máquinas de bicho de pelúcia", "expense", "🧸"], // versão 9
   ["apostas", "Apostas", "expense", "🎲"], // versão 9
   ["cafe", "Cafezinho", "expense", "☕"], // versão 10
-  ["visitas", "Receber visitas", "expense", "🫂"], // versão 10
+  ["visitas", "Receber visitas", "expense", "🥰"], // versão 10 (emoji trocado na 12, ver EMOJIS)
   ["celebracoes", "Celebrações em casa", "expense", "🥂"], // versão 10
   ["doacoes", "Doações", "expense", "💝"], // versão 11
   ["viagens", "Viagens e passeios", "expense", "✈️"], // versão 11
@@ -52,13 +52,14 @@ CATS.filter((c) => c[2] === "income").forEach((c, i) => { DEFAULT_COLOR_ORDER[in
  * Versão dos dados iniciais. Ao acrescentar um padrão novo, suba o número: aparelhos que já usam o app
  * recebem só o que falta (por id — um padrão excluído pelo usuário tem marca de exclusão e não volta).
  */
-export const DEFAULTS_VERSION = 11; // 3: categoria do usuário com mesmo nome de um padrão é substituída pelo padrão
+export const DEFAULTS_VERSION = 12; // 3: categoria do usuário com mesmo nome de um padrão é substituída pelo padrão
 // 4: "Farmácia" unificada em "Saúde e farmácia"; "Lazer" → "Lazer e hobbies" (ver MERGES/RENAMES)
 // 5: "Transporte e combustível" → "Veículos, combustível e transporte"
 // 6: Investimentos e Educação classificadas como investimento (ver PURPOSES)
 // 7: nova categoria padrão "Móveis e eletros"
 // 8: nova categoria padrão "Bebidas"
 // 9: novas categorias padrão "Máquinas de bicho de pelúcia" e "Apostas"
+// 10–11: novas categorias padrão; 12: emoji de "Receber visitas" 🫂 → 🥰 (ver EMOJIS)
 
 /** Classificação custo/investimento de padrões: só aplica se o usuário ainda não classificou. */
 export const PURPOSES: { since: number; id: string; purpose: "cost" | "investment" }[] = [
@@ -69,6 +70,11 @@ export const PURPOSES: { since: number; id: string; purpose: "cost" | "investmen
 /** Padrões unificados: os lançamentos/recorrentes/parcelamentos de `from` passam para `to` e `from` é excluído. */
 export const MERGES: { since: number; from: string; to: string }[] = [
   { since: 4, from: "cat-farmacia", to: "cat-saude" },
+];
+
+/** Troca de emoji de padrões (só se o usuário não tiver trocado o emoji por conta própria). */
+export const EMOJIS: { since: number; id: string; from: string; to: string }[] = [
+  { since: 12, id: "cat-visitas", from: "🫂", to: "🥰" },
 ];
 
 /** Padrões renomeados: só renomeia se o usuário ainda não mudou o nome (ainda é `from`). */
