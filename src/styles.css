@@ -951,7 +951,7 @@ html { zoom: var(--zoom); }
 .pick-box .i { width: 15px; height: 15px; stroke: #fff; stroke-width: 3; fill: none; }
 .pick-check { width: 20px; height: 20px; color: var(--brand); }
 .rep-result label.toggle { display: flex; font-size: 14.5px; }
-.month-search { margin: 0 0 14px; background: var(--surface); box-shadow: var(--shadow); }
+.month-search { margin: 0 0 10px; background: var(--surface); box-shadow: var(--shadow); }
 .asset-tags { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
 
 /* Relatórios: caminho (voltar, filtros ativos, limpar) — fica visível ao rolar */
@@ -1111,3 +1111,4 @@ html { zoom: var(--zoom); }
 .row.estimate .row-main { display: flex; align-items: center; justify-content: space-between; flex: 1; min-width: 0; }
 .sw.outlier, .bar.outlier { background: color-mix(in srgb, var(--variable) 40%, var(--surface)); fill: color-mix(in srgb, var(--variable) 40%, var(--surface)); }
 .bar.outlier { stroke: var(--variable); stroke-width: 0.8; stroke-dasharray: 2 2; }
+.month-kind { margin: 0 0 14px; background: var(--surface); box-shadow: var(--shadow); }

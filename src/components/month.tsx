@@ -17,12 +17,16 @@ const VIEW_LABEL: Record<View, string> = { all: "Tudo", toPay: "Falta pagar", pa
 let filteredAccount = "";
 export const monthFilterAccount = () => filteredAccount;
 
+type Kind = "all" | "income" | "expense";
+const KIND_LABEL: Record<Kind, string> = { all: "Tudo", income: "Receitas", expense: "Despesas" };
+
 export function MonthView({ store }: { store: Store }) {
   const { data, month, setMonth } = store;
   const [accountId, setAccountId] = useState<string>("");
   const [view, setView] = useState<View>("all");
   const [openId, setOpenId] = useState<string | null>(null);
   const [text, setText] = useState("");
+  const [kind, setKind] = useState<Kind>("all");
   const [toast, setToast] = useState<{ text: string; undo?: () => void; key: number } | null>(null);
   const acc = accountId || undefined;
   filteredAccount = accountId;
@@ -59,7 +63,9 @@ export function MonthView({ store }: { store: Store }) {
       data.accounts.find((a) => a.id === t.toAccountId)?.name, data.properties.find((p) => p.id === t.propertyId)?.name, data.vehicles.find((v) => v.id === t.vehicleId)?.name, ...(t.tags ?? []).flatMap((g) => [g, `#${g}`])];
     return names.some((n) => n && norm(n).includes(q));
   };
-  const shown = items.filter((it) => matches(it)).filter(({ txn: t, bill, estimate }) =>
+  // Tipo: receitas ou despesas (faturas e estimativa contam como despesa; transferências só em "Tudo")
+  const ofKind = ({ txn: t, bill, estimate }: Item) => kind === "all" || (kind === "income" ? t.type === "income" && !bill : !!bill || !!estimate || t.type === "expense");
+  const shown = items.filter((it) => matches(it) && ofKind(it)).filter(({ txn: t, bill, estimate }) =>
     view === "all" ? true
     : estimate ? false
     : view === "income" ? t.type === "income"
@@ -188,18 +194,24 @@ export function MonthView({ store }: { store: Store }) {
         <input type="search" value={text} placeholder="Buscar (descrição, categoria, tag, valor…)" onInput={(e) => setText(e.currentTarget.value)} />
       </label>
 
+      <div class="seg wide small month-kind" role="group" aria-label="Tipo de lançamento">
+        {([["all", "Tudo"], ["expense", "Despesas"], ["income", "Receitas"]] as const).map(([k, l]) => (
+          <button key={k} type="button" class={`${kind === k ? "on" : ""} ${kind === k && k !== "all" ? k : ""}`} aria-pressed={kind === k} onClick={() => setKind(k)}>{l}</button>
+        ))}
+      </div>
+
       {tot.overdue > 0 && view !== "toPay" && !q && (
         <button type="button" class="alert" onClick={() => pick("toPay")}><Icon name="alert" />{tot.overdue} lançamento{tot.overdue > 1 ? "s" : ""} pendente{tot.overdue > 1 ? "s" : ""} com data vencida<Icon name="chevR" class="tile-chev" /></button>
       )}
 
       <div id="lista" />
-      {q && view === "all" && (
+      {(q || kind !== "all") && view === "all" && (
         <div class="filter-bar" role="status">
-          <span><b>“{text.trim()}”</b> · {shown.length} lançamento{shown.length === 1 ? "" : "s"} · <span class="num">{signedMoney(shown.reduce((s, it) => s + (it.txn.type === "income" ? it.txn.amount : it.txn.type === "expense" || it.bill ? -it.txn.amount : 0), 0))}</span></span>
-          <button type="button" class="link" onClick={() => setText("")}>Limpar</button>
+          <span><b>{[q ? `“${text.trim()}”` : "", kind !== "all" ? KIND_LABEL[kind] : ""].filter(Boolean).join(" · ")}</b> · {shown.length} lançamento{shown.length === 1 ? "" : "s"} · <span class="num">{signedMoney(shown.reduce((s, it) => s + (it.txn.type === "income" ? it.txn.amount : it.txn.type === "expense" || it.bill ? -it.txn.amount : 0), 0))}</span></span>
+          <button type="button" class="link" onClick={() => { setText(""); setKind("all"); }}>Limpar</button>
         </div>
       )}
-      {q && !shown.length && <p class="empty muted">Nada encontrado em {monthLong(month).toLowerCase()}.</p>}
+      {(q || kind !== "all") && view === "all" && !shown.length && <p class="empty muted">Nada encontrado em {monthLong(month).toLowerCase()}.</p>}
       {view !== "all" && (
         <div class="filter-bar" role="status">
           <span><b>{VIEW_LABEL[view]}</b> · {shown.length} lançamento{shown.length === 1 ? "" : "s"} · <span class="num">{money(shown.reduce((s, it) => s + it.txn.amount, 0))}</span></span>
