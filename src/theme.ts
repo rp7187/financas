@@ -15,10 +15,12 @@ export function applyTheme(t: Theme = getTheme()) {
   const root = document.documentElement;
   if (t === "auto") root.removeAttribute("data-theme");
   else root.setAttribute("data-theme", t);
-  // cor da barra de status do navegador/app
+  // cor da barra de status do navegador/app = fundo do tema
   const dark = t === "dark" || (t === "auto" && window.matchMedia("(prefers-color-scheme: dark)").matches);
-  document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute("content", dark ? "#12141a" : "#f4f5f7"));
+  const bg = getComputedStyle(root).getPropertyValue("--bg").trim() || (dark ? "#12100e" : "#f4f1eb");
+  document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute("content", bg));
 }
+
 
 export function setTheme(t: Theme) {
   try {
