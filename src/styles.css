@@ -289,11 +289,11 @@ button.tile:active { transform: scale(0.98); }
 .field { display: flex; flex-direction: column; gap: 8px; }
 .sheet input:not([type="checkbox"]), .sheet select, .sim input:not([type="checkbox"]), .sim select { background: var(--surface-2); border: 1.5px solid transparent; border-radius: 14px; padding: 12px 14px; font-size: 17px; font-weight: 500; min-height: 50px; width: 100%; color: var(--text); outline: none; }
 .sheet input:focus, .sheet select:focus, .sim input:focus, .sim select:focus { border-color: var(--brand); background-color: var(--surface); }
-.sheet label.toggle, .sim label.toggle, .rep-result label.toggle { flex-direction: row-reverse; align-items: center; justify-content: space-between; gap: 10px; font-size: 16px; font-weight: 550; color: var(--text); background: var(--surface-2); border-radius: 14px; padding: 12px 14px; }
-.sheet label.toggle input, .sim label.toggle input, .rep-result label.toggle input { appearance: none; width: 51px; height: 31px; border-radius: 999px; background: var(--surface-3); position: relative; margin: 0; cursor: pointer; transition: background 0.2s; flex: none; }
-.sheet label.toggle input::after, .sim label.toggle input::after, .rep-result label.toggle input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; box-shadow: 0 2px 4px rgb(0 0 0 / 0.2); transition: transform 0.2s; }
-.sheet label.toggle input:checked, .sim label.toggle input:checked, .rep-result label.toggle input:checked { background: var(--income); }
-.sheet label.toggle input:checked::after, .sim label.toggle input:checked::after, .rep-result label.toggle input:checked::after { transform: translateX(20px); }
+.sheet label.toggle, .sim label.toggle, .rep-result label.toggle, label.toggle.fut-toggle { flex-direction: row-reverse; align-items: center; justify-content: space-between; gap: 10px; font-size: 16px; font-weight: 550; color: var(--text); background: var(--surface-2); border-radius: 14px; padding: 12px 14px; }
+.sheet label.toggle input, .sim label.toggle input, .rep-result label.toggle input, label.toggle.fut-toggle input { appearance: none; width: 51px; height: 31px; border-radius: 999px; background: var(--surface-3); position: relative; margin: 0; cursor: pointer; transition: background 0.2s; flex: none; }
+.sheet label.toggle input::after, .sim label.toggle input::after, .rep-result label.toggle input::after, label.toggle.fut-toggle input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; box-shadow: 0 2px 4px rgb(0 0 0 / 0.2); transition: transform 0.2s; }
+.sheet label.toggle input:checked, .sim label.toggle input:checked, .rep-result label.toggle input:checked, label.toggle.fut-toggle input:checked { background: var(--income); }
+.sheet label.toggle input:checked::after, .sim label.toggle input:checked::after, .rep-result label.toggle input:checked::after, label.toggle.fut-toggle input:checked::after { transform: translateX(20px); }
 .money-field { display: flex; align-items: center; gap: 8px; background: var(--surface-2); border-radius: 18px; padding: 4px 16px; }
 .money-field span { font-size: 22px; color: var(--muted); font-weight: 600; }
 .sheet .money-field input, .sim .money-field input { border: 0; background: transparent; font-family: var(--num); font-size: 34px; font-weight: 750; padding: 8px 0; min-height: 64px; letter-spacing: -0.02em; }
@@ -1128,3 +1128,32 @@ html { zoom: var(--zoom); }
 .mcat .hbar .fill.planned { opacity: 0.35; }
 .mcat .rank-tap { align-items: center; }
 .mcat-chev { width: 16px; height: 16px; color: var(--muted); flex: none; }
+
+/* ---------- Análises → Resumo ---------- */
+.sum-now { margin-bottom: 14px; }
+.sum-now .tile-head { font-weight: 600; }
+.fut-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.fut-tile { background: var(--surface-2); border-radius: 14px; padding: 10px 12px; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.fut-tile span { font-size: 12px; color: var(--text-2); font-weight: 600; }
+.fut-tile b { font-size: 19px; font-weight: 750; letter-spacing: -0.01em; }
+.fut-tile.bad b { color: var(--expense-text); }
+.fut-chart { margin-top: 14px; }
+.line.wealth { stroke: var(--income); }
+.sw.wealth { background: var(--income); }
+.sel-line { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; }
+.fut-note { margin: 8px 0 0; line-height: 1.45; }
+.milestones { list-style: none; margin: 8px 0 0; padding: 0; }
+.ms { display: grid; grid-template-columns: 54px 12px 1fr; align-items: start; gap: 8px; padding: 8px 0; }
+.ms + .ms { border-top: 1px solid var(--border); }
+.ms-date { font-size: 13px; font-weight: 700; color: var(--text-2); padding-top: 1px; }
+.ms-dot { width: 10px; height: 10px; border-radius: 50%; margin-top: 5px; background: var(--expense); }
+.ms.good .ms-dot { background: var(--income); }
+.ms-main { display: flex; flex-direction: column; gap: 2px; font-size: 14px; font-weight: 600; min-width: 0; }
+.ms-main small { font-size: 12.5px; font-weight: 600; color: var(--expense-text); }
+.ms.good .ms-main small { color: var(--income-text); }
+.pt.wealth { fill: var(--income); }
+.fut-chart .seg { margin-bottom: 4px; }
+.fut-toggle { margin: 0 0 12px; }
+.fut-tile.wide { grid-column: 1 / -1; }
+label.toggle.fut-toggle { display: flex; cursor: pointer; }
+.sum-toggle { margin: 0 0 14px; background: var(--surface) !important; box-shadow: var(--shadow); }

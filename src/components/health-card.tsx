@@ -1,25 +1,23 @@
 import { Fragment } from "preact";
 import { useState } from "preact/hooks";
-import type { Store } from "../app";
-import { monthLong, monthShort, thisMonth } from "../dates";
-import { health, overall, TARGETS, type Health, type Level } from "../health";
+import { monthLong, monthShort } from "../dates";
+import { TARGETS, type Health, type Level } from "../health";
 import { money, money as fmtMoney, moneyShort } from "../model";
-import { CardHead } from "./stats";
 
 type Key = "invested" | "free" | "committed" | "runway" | "low";
 const STATUS: Record<Level, string> = { good: "ok", warn: "atenção", bad: "alerta" };
 const pct = (r: number) => `${Math.round(r * 100) < 0 ? "−" : ""}${Math.abs(Math.round(r * 100))}%`;
 const fmtMonths = (m: number) => (m >= 24 ? "24+" : m.toLocaleString("pt-BR", { maximumFractionDigits: m < 10 ? 1 : 0 }));
 
-/** Cartão "Saúde financeira": frase-resumo, para onde foi a renda, 5 indicadores em semáforo e o saldo dos próximos 12 meses. */
-export function HealthCard({ store, months, periodLabel }: { store: Store; months: string[]; periodLabel: string }) {
-  const { data } = store;
-  const h = health(data, months);
-  const [open, setOpen] = useState<Key | null>(null);
-  const lvl = overall(h);
-  const head = lvl === "good" ? "Finanças saudáveis" : lvl === "warn" ? "Saudável, com pontos de atenção" : "Precisa de atenção";
+export type HealthKey = Key;
 
-  const tiles: { k: Key; label: string; when: string; value: string; target: string; level: Level | null }[] = [
+/**
+ * Indicadores de saúde (veredito, para onde foi a renda, semáforos com explicação ao tocar). `keys` escolhe quais
+ * aparecem; o veredito considera só esses.
+ */
+export function HealthBlock({ h, periodLabel, keys }: { h: Health; periodLabel: string; keys: Key[] }) {
+  const [open, setOpen] = useState<Key | null>(null);
+  const all: { k: Key; label: string; when: string; value: string; target: string; level: Level | null }[] = [
     { k: "invested", label: "Investido", when: periodLabel, level: h.invested.level,
       value: h.invested.rate === null ? "—" : pct(h.invested.rate), target: `meta ≥ ${pct(TARGETS.invested.good)}` },
     { k: "free", label: "Sobra livre", when: periodLabel, level: h.free.level,
@@ -31,13 +29,15 @@ export function HealthCard({ store, months, periodLabel }: { store: Store; month
     { k: "low", label: "Ponto mais baixo", when: "próx. 12 meses", level: h.low.level,
       value: moneyShort(h.low.balance), target: monthShort(h.low.month) },
   ];
-
+  const tiles = all.filter((t) => keys.includes(t.k));
+  const levels = tiles.map((t) => t.level).filter((l): l is Level => !!l);
+  const lvl: Level = levels.includes("bad") ? "bad" : levels.includes("warn") ? "warn" : "good";
+  const head = lvl === "good" ? "Finanças saudáveis" : lvl === "warn" ? "Saudável, com pontos de atenção" : "Precisa de atenção";
   return (
-    <section class="card health">
-      <CardHead icon="sparkle" tone="brand" title="Saúde financeira" sub="Pelo dinheiro que sai · todas as contas" />
+    <>
       <div class={`health-verdict ${lvl}`}>
         <span class={`dot ${lvl}`} aria-hidden="true" />
-        <div><b>{head}</b><p>{sentence(h, periodLabel)}</p></div>
+        <div><b>{head}</b><p>{sentence(h, periodLabel, keys.includes("low"))}</p></div>
       </div>
       <IncomeBar h={h} periodLabel={periodLabel} />
       <div class="health-grid">
@@ -54,12 +54,11 @@ export function HealthCard({ store, months, periodLabel }: { store: Store; month
         ))}
       </div>
       {open && <Explain k={open} h={h} periodLabel={periodLabel} onClose={() => setOpen(null)} />}
-      <Outlook h={h} />
-    </section>
+    </>
   );
 }
 
-function sentence(h: Health, periodLabel: string): string {
+function sentence(h: Health, periodLabel: string, withLow = true): string {
   const money = (c: number) => fmtMoney(c).replace(/\s/g, "\u00a0").replace(/^-/, "\u2212"); // valor não quebra linha
   const parts: string[] = [];
   if (h.invested.rate !== null) {
@@ -67,9 +66,13 @@ function sentence(h: Health, periodLabel: string): string {
     parts.push(h.free.amount >= 0
       ? `${inv} e sobram ${pct(h.free.rate ?? 0)} livres (${periodLabel})`
       : `${inv}, mas custos e investimentos passam a renda em ${money(-h.free.amount)} (${periodLabel})`);
+  } else if (h.income > 0) {
+    parts.push(h.free.amount >= 0
+      ? `sobram ${pct(h.free.rate ?? 0)} da renda depois das despesas (${periodLabel})`
+      : `as despesas passam a renda em ${money(-h.free.amount)} (${periodLabel})`);
   } else if (h.free.amount < 0) parts.push(`sem receitas, saem ${money(-h.free.amount)} do saldo (${periodLabel})`);
   if (h.runway.months !== null) parts.push(`tem ${fmtMonths(h.runway.months)} ${h.runway.months >= 0.95 && h.runway.months < 1.05 ? "mês" : "meses"} de fôlego`);
-  parts.push(h.low.balance < 0
+  if (withLow) parts.push(h.low.balance < 0
     ? `o saldo fica negativo em ${monthShort(h.low.month)} (${money(h.low.balance)})`
     : `o saldo mais baixo nos próximos 12 meses é ${money(h.low.balance)}, em ${monthShort(h.low.month)}`);
   const s = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} e ${parts[parts.length - 1]}.` : `${parts[0]}.`;
@@ -118,7 +121,7 @@ function Explain({ k, h, periodLabel, onClose }: { k: Key; h: Health; periodLabe
         <dl>
           <dt>Saldo em contas</dt><dd class="num">{money(r.cash)}</dd>
           {r.cardDebt > 0 && <><dt>Faturas em aberto</dt><dd class="num">−{money(r.cardDebt)}</dd></>}
-          <dt>Investimentos de resgate rápido (líquido)</dt><dd class="num">+{money(r.liquidInvest)}</dd>
+          {r.liquidInvest > 0 ? <><dt>Investimentos de resgate rápido (líquido)</dt><dd class="num">+{money(r.liquidInvest)}</dd></> : null}
           <dt>Disponível</dt><dd class="num">{money(r.liquid)}</dd>
           <dt>Custo médio por mês</dt><dd class="num">{money(r.avgCost)}</dd>
         </dl>
@@ -159,52 +162,11 @@ function IncomeBar({ h, periodLabel }: { h: Health; periodLabel: string }) {
       </div>
       <div class="ib-legend">
         <span><i class="sw ib-cost" />Custos <b class="num">{money(h.cost)}</b>{p(h.cost)}</span>
-        <span><i class="sw ib-inv" />Investido <b class="num">{money(h.invested.amount)}</b>{p(h.invested.amount)}</span>
+        {(h.invested.amount > 0 || h.invested.rate !== null) && <span><i class="sw ib-inv" />Investido <b class="num">{money(h.invested.amount)}</b>{p(h.invested.amount)}</span>}
         {short
           ? <span class="expense-text"><i class="sw ib-short-sw" />Faltou <b class="num">{money(-h.free.amount)}</b> (saiu do saldo)</span>
           : <span><i class="sw ib-free" />Sobra livre <b class="num">{money(h.free.amount)}</b>{p(h.free.amount)}</span>}
       </div>
     </div>
-  );
-}
-
-/** Saldo em contas no fim de cada mês, próximos 12 meses: zona negativa em vermelho e ponto mais baixo marcado. */
-function Outlook({ h }: { h: Health }) {
-  const rows = h.low.series;
-  const cur = thisMonth();
-  const W = 340, left = 44, right = 10, top = 18, ch = 96, bottom = 20;
-  const H = top + ch + bottom;
-  const vals = rows.map((r) => r.balance);
-  const lo = Math.min(0, ...vals), hi = Math.max(0, ...vals);
-  const span = hi - lo || 100_00;
-  const pad = span * 0.08;
-  const y0 = lo - (lo < 0 ? pad : 0), y1 = hi + pad;
-  const Y = (v: number) => top + (1 - (v - y0) / (y1 - y0)) * ch;
-  const slot = (W - left - right) / rows.length;
-  const X = (i: number) => left + i * slot + slot / 2;
-  const line = rows.map((r, i) => `${i ? "L" : "M"}${X(i).toFixed(1)},${Y(r.balance).toFixed(1)}`).join("");
-  const li = rows.findIndex((r) => r.month === h.low.month);
-  const zero = Y(0);
-  return (
-    <figure class="chart outlook">
-      <figcaption>Saldo em contas no fim do mês · próximos 12 meses</figcaption>
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={rows.map((r) => `${monthShort(r.month)}: ${money(r.balance)}`).join("; ")}>
-        {lo < 0 && <rect x={left} y={zero} width={W - left - right} height={top + ch - zero} class="neg-zone" />}
-        <line x1={left} x2={W - right} y1={zero} y2={zero} class="zero" />
-        <text x={left - 6} y={zero + 3.5} class="tick" text-anchor="end">0</text>
-        <text x={left - 6} y={Y(hi) + 3.5} class="tick" text-anchor="end">{moneyShort(hi)}</text>
-        {lo < 0 && Y(lo) - zero > 12 && <text x={left - 6} y={Y(lo) + 3.5} class="tick" text-anchor="end">{moneyShort(lo)}</text>}
-        <path d={line} class="line" />
-        {rows.map((r, i) => <circle key={r.month} cx={X(i)} cy={Y(r.balance)} r={i === li ? 5 : 3} class={`pt ${r.balance < 0 ? "neg" : ""} ${i === li ? "low" : ""}`} />)}
-        {li >= 0 && (() => {
-          // rótulo ao lado do ponto (direita, ou esquerda perto da borda), sem cobrir a linha
-          const x = X(li), y = Y(rows[li].balance), toLeft = x > W - right - 110;
-          return <text x={toLeft ? x - 10 : x + 10} y={y + 4} class={`low-label ${rows[li].balance < 0 ? "neg" : ""}`} text-anchor={toLeft ? "end" : "start"}>mais baixo · {moneyShort(rows[li].balance)}</text>;
-        })()}
-        {rows.map((r, i) => (i % 2 === 0 || rows.length <= 6) && (
-          <text key={`x${r.month}`} x={X(i)} y={H - 5} class={`tick ${r.month === cur ? "now" : ""}`} text-anchor="middle">{monthShort(r.month).slice(0, 3)}</text>
-        ))}
-      </svg>
-    </figure>
   );
 }

@@ -100,3 +100,23 @@ export function overall(h: Health): Level {
   const ls = [h.invested.level, h.free.level, h.committed.level, h.runway.level, h.low.level].filter((l): l is Level => !!l);
   return ls.includes("bad") ? "bad" : ls.includes("warn") ? "warn" : "good";
 }
+
+/**
+ * Visão "sem investimentos" (Resumo com a chave ligada): investimentos não contam como saída nem como reserva.
+ * Sobra livre = renda − custos; comprometido sem aportes/parcelas de investimento; fôlego só com o dinheiro em conta.
+ */
+export function withoutInvest(h: Health): Health {
+  const income = h.income;
+  const rate = (v: number) => (income > 0 ? v / income : null);
+  const freeAmt = income - h.cost;
+  const fRate = rate(freeAmt);
+  const free = { amount: freeAmt, rate: fRate, level: fRate === null ? (freeAmt < 0 ? "bad" : null) : fRate >= TARGETS.free.good ? "good" : fRate >= TARGETS.free.warn ? "warn" : "bad" } as Health["free"];
+  const commAmt = h.committed.amount - h.committed.invest;
+  const cRate = rate(commAmt);
+  const committed = { rate: cRate, amount: commAmt, invest: 0, level: cRate === null ? null : cRate <= TARGETS.committed.good ? "good" : cRate <= TARGETS.committed.warn ? "warn" : "bad" } as Health["committed"];
+  const r = h.runway;
+  const liquid = r.cash - r.cardDebt;
+  const months = r.avgCost > 0 ? Math.max(0, liquid) / r.avgCost : null;
+  const runway = { ...r, liquid, liquidInvest: 0, months, level: months === null ? null : months >= TARGETS.runway.good ? "good" : months >= TARGETS.runway.warn ? "warn" : "bad" } as Health["runway"];
+  return { ...h, invested: { amount: 0, property: 0, rate: null, level: null }, free, committed, runway };
+}

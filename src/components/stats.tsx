@@ -10,7 +10,6 @@ import { Icon, type IconName, AccountBadge } from "./icons";
 import { Simulator } from "./simulator";
 import { PageHead } from "./page-head";
 import { CategoryDetail } from "./category-detail";
-import { HealthCard } from "./health-card";
 
 /** Duração do período analisado, em meses. */
 const LENGTHS = [
@@ -214,7 +213,6 @@ export function Stats({ store, top, basis = "cash" }: { store: Store; top?: Comp
         )}
       </section>
 
-      <HealthCard store={store} months={months} periodLabel={n === 1 ? monthShort(start) : `${monthShort(start)} – ${monthShort(end)}`} />
 
       {data.accounts.filter((a) => !a.archived && !data.investments.has(a.id)).length > 1 && (
         <div class="chips scroll" role="group" aria-label="Conta">
