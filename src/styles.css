@@ -1108,3 +1108,6 @@ html { zoom: var(--zoom); }
 .sw.outlier, .bar.outlier { background: color-mix(in srgb, var(--variable) 40%, var(--surface)); fill: color-mix(in srgb, var(--variable) 40%, var(--surface)); }
 .bar.outlier { stroke: var(--variable); stroke-width: 0.8; stroke-dasharray: 2 2; }
 .month-kind { margin: 0 0 14px; background: var(--surface); box-shadow: var(--shadow); }
+.hero-link { position: relative; z-index: 1; margin-top: 10px; border: 0; border-radius: 999px; padding: 7px 13px; font-size: 13px; font-weight: 650; background: rgb(255 255 255 / 0.14); color: #fff; cursor: pointer; }
+.bill-sum span { line-height: 1.5; }
+.avatar.sm { width: 32px; height: 32px; font-size: 16px; flex: none; margin-right: 10px; }

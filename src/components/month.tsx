@@ -3,7 +3,6 @@ import { useState, useEffect } from "preact/hooks";
 import type { Store } from "../app";
 import { addMonths, dayLabel, dayMonth, monthLong, thisMonth, todayISO } from "../dates";
 import { balanceByMonth, bill, cardFutureCharges, currentBalance, effect, monthItems, monthTotals, type Item } from "../engine";
-import type { TxnDraft } from "./txn-sheet";
 import { JoinBanner } from "./family-sync";
 import { variableNote } from "./variable-sheet";
 import { SwipeRow, UndoToast, type SwipeAction } from "./swipe";
@@ -311,11 +310,8 @@ function Row({ store, it, accountId, onToggle }: { store: Store; it: Item; accou
       </div>
     );
   }
-  const open = () => {
-    if (!b) return store.openTxn(it);
-    const draft: TxnDraft = { draft: true, type: "transfer", accountId: t.accountId, toAccountId: t.toAccountId, amount: t.amount, description: t.description, date: today >= b.close ? today : b.due, billFor: b.month };
-    store.openTxn(draft);
-  };
+  // fatura: abre o detalhe (compras do ciclo); o pagamento sai de lá
+  const open = () => (b ? store.openBill(b) : store.openTxn(it));
 
   return (
     <div class={`row ${t.paid ? "" : "pending"}`}>
@@ -371,6 +367,7 @@ function CardBillHero({ store, card, month }: { store: Store; card: Account; mon
       {b && b.paid > 0 && b.remaining > 0 && <div class="hero-sub">Já pago <b class="num">{money(b.paid)}</b> · falta <b class="num">{money(b.remaining)}</b></div>}
       {next && next.total > 0 && <div class="hero-sub">Próxima fatura ({shortName(next.month)}) <b class="num">{money(next.total)}</b>{today < next.close ? " até agora" : ""} · fecha {dayMonth(next.close)}</div>}
       {card.limit && month === thisMonth() ? <div class="hero-sub">Limite disponível <b class="num">{money(card.limit - debt)}</b> de {money(card.limit)}</div> : null}
+      {b && <button type="button" class="hero-link" onClick={() => store.openBill(b)}>Ver lançamentos da fatura ›</button>}
     </>
   );
 }

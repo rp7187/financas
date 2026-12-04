@@ -400,6 +400,9 @@ export function TxnSheet({ store, target, onClose }: { store: Store; target: Ite
           </select>
         </label>
       )}
+      {type === "transfer" && toCard && billFor && bill(data, toCard, billFor) && (
+        <button type="button" class="btn ghost wide" onClick={() => { const b = bill(data, toCard, billFor)!; onClose(); store.openBill(b); }}>Ver lançamentos desta fatura</button>
+      )}
       {onCard && cardBillMonth && (
         <p class="muted small hint">
           {type === "income" ? "Estorno/crédito: abate" : "Entra"} na fatura que vence {cardBill ? `${dayMonth(cardBill.due)}` : monthLong(cardBillMonth).toLowerCase()}

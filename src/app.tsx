@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "preact/hooks";
 import * as db from "./db";
 import { DEFAULTS_VERSION, EMOJIS, MERGES, PURPOSES, RENAMES, defaultRecords } from "./defaults";
-import { indexData, type Data, type Item } from "./engine";
+import { indexData, type Bill, type Data, type Item } from "./engine";
 import type { Category, Property, Rec, Vehicle } from "./model";
 import { thisMonth } from "./dates";
 import { MonthView, monthFilterAccount } from "./components/month";
@@ -15,6 +15,7 @@ import { CategorySheet } from "./components/category-sheet";
 import { PropertySheet } from "./components/property-sheet";
 import { VehicleSheet } from "./components/vehicle-sheet";
 import { VariableSheet } from "./components/variable-sheet";
+import { BillSheet } from "./components/bill-sheet";
 import { Icon, type IconName } from "./components/icons";
 import { Investments, ValuationSheet } from "./components/investments";
 import * as sync from "./sync";
@@ -46,6 +47,8 @@ export type Store = {
   openValuations: () => void;
   /** Gastos variáveis previstos: como a estimativa é calculada e o modo. */
   openVariable: () => void;
+  /** Detalhe de uma fatura de cartão (compras do ciclo) com o atalho para pagar. */
+  openBill: (b: Bill) => void;
 };
 
 export type Tab = "month" | "accounts" | "stats" | "invest" | "settings";
@@ -152,6 +155,7 @@ export function App() {
   const [propertySheet, setPropertySheet] = useState<Property | null | undefined>(undefined);
   const [vehicleSheet, setVehicleSheet] = useState<Vehicle | null | undefined>(undefined);
   const [variableSheet, setVariableSheet] = useState(false);
+  const [billSheet, setBillSheet] = useState<Bill | null>(null);
   const [syncState, setSyncState] = useState<sync.SyncState>(sync.getState());
 
   useEffect(() => {
@@ -228,6 +232,7 @@ export function App() {
     openProperty: setPropertySheet,
     openVehicle: setVehicleSheet,
     openVariable: () => setVariableSheet(true),
+    openBill: setBillSheet,
     go: (t) => { if (t === "settings") setFrom(tab); setTab(t); window.scrollTo(0, 0); },
     from,
     openValuations: () => setValuations(true),
@@ -253,6 +258,7 @@ export function App() {
       {valuations && <ValuationSheet store={store} onClose={() => setValuations(false)} />}
       {propertySheet !== undefined && <PropertySheet store={store} property={propertySheet} onClose={() => setPropertySheet(undefined)} />}
       {vehicleSheet !== undefined && <VehicleSheet store={store} vehicle={vehicleSheet} onClose={() => setVehicleSheet(undefined)} />}
+      {billSheet && <BillSheet store={store} bill={billSheet} onClose={() => setBillSheet(null)} />}
       {variableSheet && <VariableSheet store={store} onClose={() => setVariableSheet(false)} />}
     </>
   );

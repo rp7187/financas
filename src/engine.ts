@@ -279,6 +279,15 @@ export function bill(d: Data, card: Account, month: string): Bill | null {
   return { card, month, start, close, due: dateInMonth(month, card.dueDay!), total, paid, remaining: Math.max(0, total - paid) };
 }
 
+/** Compras e estornos que formam a fatura (gravados e recorrentes previstos), com recorrente/parcelado de cada um. */
+export function billItems(d: Data, b: Bill): Item[] {
+  const rules = new Map(d.rules.map((r) => [r.id, r]));
+  const plans = new Map(d.plans.map((p) => [p.id, p]));
+  return cardCharges(d, b.card.id, b.start, b.close)
+    .map((t) => ({ txn: t, virtual: t.id.startsWith("v:"), rule: t.ruleId ? rules.get(t.ruleId) : undefined, plan: t.planId ? plans.get(t.planId) : undefined }))
+    .sort((a, b2) => b2.txn.date.localeCompare(a.txn.date) || b2.txn.amount - a.txn.amount);
+}
+
 /** Item "a pagar" da fatura: transferência prevista da conta de pagamento para o cartão, no vencimento. */
 export function billTxn(b: Bill): Txn {
   return {
