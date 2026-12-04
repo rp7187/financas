@@ -428,6 +428,29 @@ export function expenseByNature(items: Item[], accountId?: string): Record<Natur
   return out;
 }
 
+/** Gasto pontual entre os itens de categoria: despesa avulsa acima do limite ou marcada como extraordinária. */
+export const isPontual = (d: Data, t: Txn) => t.type === "expense" && !t.ruleId && !t.planId && isOutlier(d, t);
+
+/**
+ * Média mensal por categoria nos últimos meses fechados antes de `month` (até `VARIABLE_MONTHS`, só desde o 1º lançamento),
+ * na data da compra e sem gastos pontuais. Com menos histórico usa o que houver; `months` = quantos entraram.
+ */
+export function categoryAverages(d: Data, month: string, type: "income" | "expense", accountId?: string): { avg: Map<string, number>; months: string[] } {
+  const first = [...d.txns.map((t) => monthOf(t.date)), ...d.rules.map((r) => r.startMonth)].sort()[0];
+  const cur = thisMonth();
+  const months = first ? Array.from({ length: VARIABLE_MONTHS }, (_, i) => addMonths(month, -(VARIABLE_MONTHS - i))).filter((m) => m >= first && m < cur) : [];
+  const sum = new Map<string, number>();
+  for (const m of months) {
+    for (const { txn: t, estimate, bill: b } of statsItems(d, m)) {
+      if (estimate || b || t.type !== type || (accountId && t.accountId !== accountId) || isPontual(d, t)) continue;
+      const k = t.categoryId ?? "";
+      sum.set(k, (sum.get(k) ?? 0) + t.amount);
+    }
+  }
+  const avg = new Map([...sum].map(([k, v]) => [k, Math.round(v / months.length)]));
+  return { avg, months };
+}
+
 /** Despesas por imóvel nos itens dados (só lançamentos associados a imóvel). */
 /** Custo por veículo (despesas com veículo associado). */
 export function byVehicle(items: Item[]) {

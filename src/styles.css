@@ -1111,3 +1111,20 @@ html { zoom: var(--zoom); }
 .hero-link { position: relative; z-index: 1; margin-top: 10px; border: 0; border-radius: 999px; padding: 7px 13px; font-size: 13px; font-weight: 650; background: rgb(255 255 255 / 0.14); color: #fff; cursor: pointer; }
 .bill-sum span { line-height: 1.5; }
 .avatar.sm { width: 32px; height: 32px; font-size: 16px; flex: none; margin-right: 10px; }
+
+/* ---------- Aba Mês: visão por categoria ---------- */
+.month-mode { margin: -4px 0 14px; }
+.month-mode button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.month-mode svg { width: 16px; height: 16px; }
+.mcat { margin-bottom: 14px; }
+.mcat-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-weight: 700; font-size: 16px; }
+.mcat-head b { font-size: 18px; }
+.mcat-note { margin: 4px 0 8px; }
+.mcat .hbar { display: flex; gap: 0; }
+.mcat .hbar .fill { border-radius: 0; min-width: 0; }
+.mcat .hbar .fill:first-child { border-radius: 999px 0 0 999px; min-width: 4px; }
+.mcat .hbar .fill:last-child { border-radius: 0 999px 999px 0; }
+.mcat .hbar .fill:only-child { border-radius: 999px; }
+.mcat .hbar .fill.planned { opacity: 0.35; }
+.mcat .rank-tap { align-items: center; }
+.mcat-chev { width: 16px; height: 16px; color: var(--muted); flex: none; }

@@ -5,6 +5,7 @@ import { addMonths, dayLabel, dayMonth, monthLong, thisMonth, todayISO } from ".
 import { balanceByMonth, bill, cardFutureCharges, currentBalance, effect, monthItems, monthTotals, type Item } from "../engine";
 import { JoinBanner } from "./family-sync";
 import { variableNote } from "./variable-sheet";
+import { MonthCategories } from "./month-categories";
 import { SwipeRow, UndoToast, type SwipeAction } from "./swipe";
 import { colorOf, money, signedMoney, uid, type Account, type Txn } from "../model";
 import { Icon, AccountBadge } from "./icons";
@@ -26,6 +27,9 @@ export function MonthView({ store }: { store: Store }) {
   const [openId, setOpenId] = useState<string | null>(null);
   const [text, setText] = useState("");
   const [kind, setKind] = useState<Kind>("all");
+  // visão da lista: lançamentos ou totais por categoria; categoria escolhida filtra a lista ("" = sem categoria)
+  const [mode, setMode] = useState<"list" | "cats">("list");
+  const [catFilter, setCatFilter] = useState<string | null>(null);
   const [toast, setToast] = useState<{ text: string; undo?: () => void; key: number } | null>(null);
   const acc = accountId || undefined;
   filteredAccount = accountId;
@@ -64,7 +68,8 @@ export function MonthView({ store }: { store: Store }) {
   };
   // Tipo: receitas ou despesas (faturas e estimativa contam como despesa; transferências só em "Tudo")
   const ofKind = ({ txn: t, bill, estimate }: Item) => kind === "all" || (kind === "income" ? t.type === "income" && !bill : !!bill || !!estimate || t.type === "expense");
-  const shown = items.filter((it) => matches(it) && ofKind(it)).filter(({ txn: t, bill, estimate }) =>
+  const ofCat = ({ txn: t, bill, estimate }: Item) => catFilter === null || (!bill && !estimate && t.type !== "transfer" && (t.categoryId ?? "") === catFilter);
+  const shown = items.filter((it) => matches(it) && ofKind(it) && ofCat(it)).filter(({ txn: t, bill, estimate }) =>
     view === "all" ? true
     : estimate ? false
     : view === "income" ? t.type === "income"
@@ -199,6 +204,24 @@ export function MonthView({ store }: { store: Store }) {
         ))}
       </div>
 
+      <div class="seg wide small month-mode" role="group" aria-label="Visão">
+        <button type="button" class={mode === "list" ? "on" : ""} aria-pressed={mode === "list"} onClick={() => setMode("list")}><Icon name="list" />Lançamentos</button>
+        <button type="button" class={mode === "cats" ? "on" : ""} aria-pressed={mode === "cats"} onClick={() => { setMode("cats"); setCatFilter(null); }}><Icon name="tag" />Categorias</button>
+      </div>
+
+      {mode === "cats" && (
+        <MonthCategories store={store} items={items.filter(matches)} month={month} accountId={acc} kind={kind}
+          onPick={(id) => { setCatFilter(id); setMode("list"); requestAnimationFrame(() => document.getElementById("lista")?.scrollIntoView({ behavior: "smooth", block: "start" })); }} />
+      )}
+
+      {mode === "list" && <>
+      {catFilter !== null && (
+        <div class="filter-bar" role="status">
+          <span><b>{data.categories.find((c) => c.id === catFilter)?.emoji ?? "•"} {data.categories.find((c) => c.id === catFilter)?.name ?? "Sem categoria"}</b> · {shown.length} lançamento{shown.length === 1 ? "" : "s"} · <span class="num">{money(shown.reduce((s, it) => s + it.txn.amount, 0))}</span></span>
+          <button type="button" class="link" onClick={() => setMode("cats")}>Categorias</button>
+          <button type="button" class="link" onClick={() => setCatFilter(null)}>Limpar</button>
+        </div>
+      )}
       {tot.overdue > 0 && view !== "toPay" && !q && (
         <button type="button" class="alert" onClick={() => pick("toPay")}><Icon name="alert" />{tot.overdue} lançamento{tot.overdue > 1 ? "s" : ""} pendente{tot.overdue > 1 ? "s" : ""} com data vencida<Icon name="chevR" class="tile-chev" /></button>
       )}
@@ -247,6 +270,7 @@ export function MonthView({ store }: { store: Store }) {
         );
       })}
       {shown.length > 0 && <p class="hint-line">Deslize para a direita para marcar como pago · para a esquerda para excluir.</p>}
+      </>}
       <UndoToast toast={toast} onDone={() => setToast(null)} />
     </>
   );

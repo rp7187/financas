@@ -19,6 +19,7 @@ const PATHS = {
   sliders: "M4 7h10M18 7h2M4 17h4M12 17h8M14 4v6M8 14v6",
   home: "M3 11l9-7 9 7M5 10v10h14V10M10 20v-6h4v6",
   tag: "M3 12V4h8l10 10-8 8zM7.5 7.5h.01",
+  list: "M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01",
   cloud: "M7 18a5 5 0 1 1 .9-9.9A6 6 0 0 1 19 10a4 4 0 0 1-1 8z",
   download: "M12 4v11M7 10l5 5 5-5M5 20h14",
   upload: "M12 20V9M7 14l5-5 5 5M5 4h14",
