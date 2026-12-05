@@ -19,15 +19,17 @@ const HORIZONS = [
   { n: 120, label: "10 anos" },
 ] as const;
 let rememberedH = 12;
-const IGNORE_KEY = "financas:semInvestimentos";
-const loadIgnore = () => { try { return localStorage.getItem(IGNORE_KEY) === "1"; } catch { return false; } };
+// "Considerar investimentos na análise": desligado por padrão (só renda × despesas); lembrado neste aparelho
+const WITH_INVEST_KEY = "financas:comInvestimentos";
+const loadWithInvest = () => { try { return localStorage.getItem(WITH_INVEST_KEY) === "1"; } catch { return false; } };
 
 /** Análises → Resumo: "como estou agora" (patrimônio, mês em curso, saúde) e "como vou estar" (projeção e marcos). */
 export function Summary({ store, top }: { store: Store; top?: ComponentChildren }) {
   const { data } = store;
-  // "Ignorar investimentos": vale para o Resumo inteiro (agora, saúde e futuro); lembrado neste aparelho
-  const [ignore, setIgnoreState] = useState(loadIgnore);
-  const setIgnore = (v: boolean) => { setIgnoreState(v); try { if (v) localStorage.setItem(IGNORE_KEY, "1"); else localStorage.removeItem(IGNORE_KEY); } catch { /* sem armazenamento */ } };
+  // vale para a aba inteira (agora, saúde e futuro)
+  const [withInvest, setWithInvestState] = useState(loadWithInvest);
+  const setWithInvest = (v: boolean) => { setWithInvestState(v); try { if (v) localStorage.setItem(WITH_INVEST_KEY, "1"); else localStorage.removeItem(WITH_INVEST_KEY); } catch { /* sem armazenamento */ } };
+  const ignore = !withInvest;
   const now = nowSummary(data);
   const cur = thisMonth();
   const mh = ignore ? withoutInvest(now.month.health) : now.month.health;
@@ -40,8 +42,10 @@ export function Summary({ store, top }: { store: Store; top?: ComponentChildren 
       {top}
 
       <label class="toggle fut-toggle sum-toggle">
-        <input type="checkbox" checked={ignore} onChange={(e) => setIgnore(e.currentTarget.checked)} />
-        <span>Ignorar investimentos<small class="toggle-hint">Só renda × despesas: aportes, parcelas e reforços de imóvel e o saldo investido saem de todo o Resumo.</small></span>
+        <input type="checkbox" checked={withInvest} onChange={(e) => setWithInvest(e.currentTarget.checked)} />
+        <span>Considerar investimentos na análise<small class="toggle-hint">{withInvest
+          ? "Aportes, parcelas e reforços de imóvel entram como saída, e o saldo investido entra no patrimônio."
+          : "Desligado: só renda × despesas. Aportes, parcelas e reforços de imóvel e o saldo investido ficam de fora."}</small></span>
       </label>
 
       {/* ---------- Agora ---------- */}

@@ -40,7 +40,7 @@ export function HealthBlock({ h, periodLabel, keys }: { h: Health; periodLabel: 
         <div><b>{head}</b><p>{sentence(h, periodLabel, keys.includes("low"))}</p></div>
       </div>
       <IncomeBar h={h} periodLabel={periodLabel} />
-      <div class="health-grid">
+      <div class={`health-grid ${tiles.length === 3 ? "row3" : ""}`}>
         {tiles.map((t) => (
           <button key={t.k} type="button" class={`health-tile ${t.level ?? "none"} ${open === t.k ? "on" : ""} ${t.k === "low" ? "wide" : ""}`} aria-expanded={open === t.k}
             onClick={() => setOpen(open === t.k ? null : t.k)}>

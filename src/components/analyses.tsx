@@ -5,14 +5,14 @@ import { Reports } from "./reports";
 import { Stats } from "./stats";
 import { Summary } from "./summary";
 
-let remembered: "summary" | "panel" | "reports" = "summary"; // volta para a mesma visão ao trocar de aba
+let remembered: "summary" | "panel" | "reports" = "panel"; // volta para a mesma visão ao trocar de aba
 
 const BASIS_KEY = "financas:basis";
 function loadBasis(): Basis {
   try { return localStorage.getItem(BASIS_KEY) === "purchase" ? "purchase" : "cash"; } catch { return "cash"; }
 }
 
-/** Aba Análises: resumo (agora e futuro), detalhes (painel do período) ou relatórios (consultas com filtros). */
+/** Aba Análises: gestão (painel do período), panorama (agora e futuro) ou relatórios (consultas com filtros). */
 export function Analyses({ store }: { store: Store }) {
   const [mode, setModeState] = useState(remembered);
   const [basis, setBasisState] = useState<Basis>(loadBasis);
@@ -20,8 +20,8 @@ export function Analyses({ store }: { store: Store }) {
   const setBasis = (b: Basis) => { setBasisState(b); try { localStorage.setItem(BASIS_KEY, b); } catch { /* sem armazenamento */ } };
   const switcher = (
       <div class="seg wide an-switch" role="group" aria-label="Visão">
-        <button type="button" class={mode === "summary" ? "on" : ""} aria-pressed={mode === "summary"} onClick={() => setMode("summary")}>Resumo</button>
-        <button type="button" class={mode === "panel" ? "on" : ""} aria-pressed={mode === "panel"} onClick={() => setMode("panel")}>Detalhes</button>
+        <button type="button" class={mode === "panel" ? "on" : ""} aria-pressed={mode === "panel"} onClick={() => setMode("panel")}>Gestão</button>
+        <button type="button" class={mode === "summary" ? "on" : ""} aria-pressed={mode === "summary"} onClick={() => setMode("summary")}>Panorama</button>
         <button type="button" class={mode === "reports" ? "on" : ""} aria-pressed={mode === "reports"} onClick={() => setMode("reports")}>Relatórios</button>
       </div>
   );

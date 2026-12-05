@@ -44,9 +44,9 @@ Nenhuma versão nova pode perder ou tornar ilegível o que já foi gravado.
   "Gasto extraordinário", opcional). Gastos pontuais do mês também não descontam da estimativa. Modo e valores ficam no
   registro `t: "prefs"` (id fixo `prefs`, sincroniza; versões antigas o ignoram): `varMode` auto/fixed/off, `varFixed`, `varLimit`.
   Tela `VariableSheet` (linha da estimativa no Mês, cartão Fixas × variáveis, Ajustes → Previsões).
-- Análises → Resumo (`overview.ts`, `summary.tsx`): "Agora" (patrimônio financeiro = contas − faturas + investimentos
+- Análises → aba "Panorama" (`overview.ts`, `summary.tsx`): "Agora" (patrimônio financeiro = contas − faturas + investimentos
   líquidos; mês em curso; saúde do último mês fechado) e "Futuro" (saldo/patrimônio projetado 1–10 anos, marcos tirados de
-  parcelados/recorrentes/lançamentos grandes). Detalhes = painel por período; Relatórios.
+  parcelados/recorrentes/lançamentos grandes); "Considerar investimentos" desligado por padrão. "Gestão" = painel por período; Relatórios.
 - Versão servida fora do github.io (teste local) sincroniza só para baixo (`sync.READ_ONLY`).
 - Tags = `tags?: string[]` (opcional) em lançamento/recorrente/parcelado (texto livre; `allTags` lista as usadas).
   Busca da aba Mês e dos Relatórios encontra por tag; Relatórios têm filtro "Tags" ("" = sem tag).

@@ -1157,3 +1157,10 @@ html { zoom: var(--zoom); }
 .fut-tile.wide { grid-column: 1 / -1; }
 label.toggle.fut-toggle { display: flex; cursor: pointer; }
 .sum-toggle { margin: 0 0 14px; background: var(--surface) !important; box-shadow: var(--shadow); }
+/* Saúde com 3 indicadores: uma linha só, quadros compactos */
+.health-grid.row3 { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.health-grid.row3 .health-tile { padding: 9px 9px; gap: 3px; }
+.health-grid.row3 .health-tile b { font-size: 18px; }
+.health-grid.row3 .ht-label { font-size: 12px; }
+.health-grid.row3 .ht-foot { flex-direction: column; align-items: flex-start; gap: 1px; }
+.health-grid.row3 .ht-foot small { font-size: 10.5px; }
