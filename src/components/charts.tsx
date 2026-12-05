@@ -114,7 +114,8 @@ export function NatureChart({ rows, current, focus = "all", avg }: { rows: Natur
   );
 }
 
-export type FlowRow = { month: string; income: number; expense: number; balance: number };
+/** Linha do gráfico de fluxo: um mês ou, agrupado, um período (`label`, ex.: "2028"; `future` = previsto). */
+export type FlowRow = { month: string; income: number; expense: number; balance: number; label?: string; future?: boolean };
 
 /** Escala com ~3 marcas "redondas" cobrindo [lo, hi]. */
 function niceRange(lo: number, hi: number): number[] {
@@ -156,9 +157,11 @@ export function FlowBalanceChart({ rows, current }: { rows: FlowRow[]; current: 
   const ticks2 = niceRange(Math.min(...bal), Math.max(...bal)); // escala ajustada aos saldos (painel próprio, sem eixo duplo)
   const lo2 = ticks2[0], hi2 = ticks2[ticks2.length - 1];
   const Y2 = (v: number) => top2 + (1 - (v - lo2) / (hi2 - lo2 || 1)) * h2;
-  const ci = rows.findIndex((r) => r.month === current);
+  const isFut = (r: FlowRow) => r.future ?? r.month > current;
+  const nameOf = (r: FlowRow) => r.label ?? monthShort(r.month);
   const path = (from: number, to: number) => rows.slice(from, to + 1).map((r, k) => `${k ? "L" : "M"}${cx(from + k).toFixed(1)},${Y2(r.balance).toFixed(1)}`).join("");
-  const lastPast = ci >= 0 ? ci : rows[0].month > current ? -1 : rows.length - 1;
+  let lastPast = -1;
+  rows.forEach((r, i) => { if (!isFut(r)) lastPast = i; });
   const past = lastPast >= 0 ? path(0, lastPast) : "";
   const future = lastPast < rows.length - 1 ? path(Math.max(0, lastPast), rows.length - 1) : "";
   const net = s.income - s.expense;
@@ -168,21 +171,21 @@ export function FlowBalanceChart({ rows, current }: { rows: FlowRow[]; current: 
       <div class="flow-detail" aria-live="polite">
         <span class="fd-month">
           {sel === null
-            ? <>Período todo · {monthShort(rows[0].month)} – {monthShort(last.month)}</>
-            : <>{monthLong(s.month)}{s.month > current ? " · previsto" : s.month === current ? " · em andamento" : ""}</>}
+            ? <>Período todo · {nameOf(rows[0])} – {nameOf(last)}</>
+            : <>{rows[sel].label ?? monthLong(s.month)}{isFut(rows[sel]) ? " · previsto" : s.month === current ? " · em andamento" : ""}</>}
           {sel !== null
             ? <button type="button" class="fd-close" onClick={() => setSel(null)}>ver período todo ✕</button>
-            : <small class="fd-hint">toque num mês para ver só ele</small>}
+            : <small class="fd-hint">toque num {rows[0].label ? "ano" : "mês"} para ver só ele</small>}
         </span>
         <div class="fd-grid">
           <span><i class="sw income" />Receitas<b class="num">{money(s.income)}</b></span>
           <span><i class="sw expense" />Despesas<b class="num">{money(s.expense)}</b></span>
           <span>Resultado<b class={`num ${net < 0 ? "expense" : "income"}`}>{net >= 0 ? "+" : "−"}{money(Math.abs(net))}</b></span>
-          <span><i class="sw line" />{sel === null ? `Saldo em ${monthShort(last.month)}` : "Saldo no fim"}<b class="num">{money(s.balance)}</b></span>
+          <span><i class="sw line" />{sel === null ? `Saldo no fim de ${nameOf(last)}` : "Saldo no fim"}<b class="num">{money(s.balance)}</b></span>
         </div>
       </div>
       <svg viewBox={`0 0 ${W} ${H}`} role="img"
-        aria-label={rows.map((r) => `${monthShort(r.month)}: receitas ${money(r.income)}, despesas ${money(r.expense)}, saldo no fim ${money(r.balance)}`).join("; ")}>
+        aria-label={rows.map((r) => `${nameOf(r)}: receitas ${money(r.income)}, despesas ${money(r.expense)}, saldo no fim ${money(r.balance)}`).join("; ")}>
         {/* coluna selecionada */}
         {sel !== null && <rect x={left + sel * slot + 1} y={top1 - 8} width={slot - 2} height={H - bottomPad - top1 + 8} rx={8} class="sel-band" />}
 
@@ -196,13 +199,13 @@ export function FlowBalanceChart({ rows, current }: { rows: FlowRow[]; current: 
         ))}
         {rows.map((r, i) => (
           <g key={`b${r.month}`}>
-            <path d={barPath(cx(i) - bw - 1, bw, base1, y1(r.income))} class={`bar income ${r.month > current ? "future" : ""}`} />
-            <path d={barPath(cx(i) + 1, bw, base1, y1(r.expense))} class={`bar expense ${r.month > current ? "future" : ""}`} />
+            <path d={barPath(cx(i) - bw - 1, bw, base1, y1(r.income))} class={`bar income ${isFut(r) ? "future" : ""}`} />
+            <path d={barPath(cx(i) + 1, bw, base1, y1(r.expense))} class={`bar expense ${isFut(r) ? "future" : ""}`} />
           </g>
         ))}
 
         {/* painel 2 */}
-        <text x={4} y={top2 - 20} class="panel-title">Saldo no fim do mês</text>
+        <text x={4} y={top2 - 20} class="panel-title">Saldo no fim do {rows[0].label ? "ano" : "mês"}</text>
         {ticks2.map((t, i) => (
           <g key={`c${i}`}>
             <line x1={left} x2={W - right} y1={Y2(t)} y2={Y2(t)} class={t === 0 ? "zero" : "grid"} />
@@ -212,7 +215,7 @@ export function FlowBalanceChart({ rows, current }: { rows: FlowRow[]; current: 
         {past && <path d={past} class="line" />}
         {future && <path d={future} class="line future" />}
         {rows.map((r, i) => (
-          <circle key={`p${r.month}`} cx={cx(i)} cy={Y2(r.balance)} r={i === sel ? 5.5 : 3.5} class={`pt ${r.month > current ? "future" : ""} ${i === sel ? "sel" : ""}`} />
+          <circle key={`p${r.month}`} cx={cx(i)} cy={Y2(r.balance)} r={i === sel ? 5.5 : 3.5} class={`pt ${isFut(r) ? "future" : ""} ${i === sel ? "sel" : ""}`} />
         ))}
 
         {/* eixo de meses + áreas de toque */}
@@ -220,7 +223,7 @@ export function FlowBalanceChart({ rows, current }: { rows: FlowRow[]; current: 
           <g key={`x${r.month}`} class="hit" onClick={() => toggle(i)}>
             <rect x={left + i * slot} y={0} width={slot} height={H} fill="transparent" />
             {(rows.length <= 6 || i % 2 === (rows.length - 1) % 2) && (
-              <text x={cx(i)} y={H - 5} class={`tick ${r.month === current ? "now" : ""} ${i === sel ? "selx" : ""}`} text-anchor="middle">{monthShort(r.month).slice(0, 3)}</text>
+              <text x={cx(i)} y={H - 5} class={`tick ${r.month === current ? "now" : ""} ${i === sel ? "selx" : ""}`} text-anchor="middle">{r.label ?? monthShort(r.month).slice(0, 3)}</text>
             )}
           </g>
         ))}

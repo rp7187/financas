@@ -11,13 +11,9 @@ const fmtMonths = (m: number) => (m >= 24 ? "24+" : m.toLocaleString("pt-BR", { 
 
 export type HealthKey = Key;
 
-/**
- * Indicadores de saúde (veredito, para onde foi a renda, semáforos com explicação ao tocar). `keys` escolhe quais
- * aparecem; o veredito considera só esses.
- */
-export function HealthBlock({ h, periodLabel, keys }: { h: Health; periodLabel: string; keys: Key[] }) {
-  const [open, setOpen] = useState<Key | null>(null);
-  const all: { k: Key; label: string; when: string; value: string; target: string; level: Level | null }[] = [
+type Tile = { k: Key; label: string; when: string; value: string; target: string; level: Level | null };
+function tilesOf(h: Health, periodLabel: string): Tile[] {
+  return [
     { k: "invested", label: "Investido", when: periodLabel, level: h.invested.level,
       value: h.invested.rate === null ? "—" : pct(h.invested.rate), target: `meta ≥ ${pct(TARGETS.invested.good)}` },
     { k: "free", label: "Sobra livre", when: periodLabel, level: h.free.level,
@@ -29,33 +25,75 @@ export function HealthBlock({ h, periodLabel, keys }: { h: Health; periodLabel: 
     { k: "low", label: "Ponto mais baixo", when: "próx. 12 meses", level: h.low.level,
       value: moneyShort(h.low.balance), target: monthShort(h.low.month) },
   ];
-  const tiles = all.filter((t) => keys.includes(t.k));
-  const levels = tiles.map((t) => t.level).filter((l): l is Level => !!l);
-  const lvl: Level = levels.includes("bad") ? "bad" : levels.includes("warn") ? "warn" : "good";
-  const head = lvl === "good" ? "Finanças saudáveis" : lvl === "warn" ? "Saudável, com pontos de atenção" : "Precisa de atenção";
+}
+const worst = (ls: (Level | null)[]): Level => { const v = ls.filter((l): l is Level => !!l); return v.includes("bad") ? "bad" : v.includes("warn") ? "warn" : "good"; };
+const HEAD: Record<Level, string> = { good: "Finanças saudáveis", warn: "Saudável, com pontos de atenção", bad: "Precisa de atenção" };
+
+/**
+ * Indicadores de saúde (veredito, para onde foi a renda, semáforos com explicação ao tocar). `keys` escolhe quais
+ * aparecem; o veredito considera só esses. Com `future`, cada quadro mostra "agora → previsto" e o veredito tem as duas linhas.
+ */
+export function HealthBlock({ h, periodLabel, keys, future, futureLabel = "" }: { h: Health; periodLabel: string; keys: Key[]; future?: Health; futureLabel?: string }) {
+  const [open, setOpen] = useState<Key | null>(null);
+  const tiles = tilesOf(h, periodLabel).filter((t) => keys.includes(t.k));
+  const fTiles = future ? tilesOf(future, futureLabel).filter((t) => keys.includes(t.k)) : null;
+  const lvl = worst(tiles.map((t) => t.level));
+  const fLvl = fTiles ? worst(fTiles.map((t) => t.level)) : null;
   return (
     <>
-      <div class={`health-verdict ${lvl}`}>
-        <span class={`dot ${lvl}`} aria-hidden="true" />
-        <div><b>{head}</b><p>{sentence(h, periodLabel, keys.includes("low"))}</p></div>
-      </div>
-      <IncomeBar h={h} periodLabel={periodLabel} />
-      <div class={`health-grid ${tiles.length === 3 ? "row3" : ""}`}>
-        {tiles.map((t) => (
-          <button key={t.k} type="button" class={`health-tile ${t.level ?? "none"} ${open === t.k ? "on" : ""} ${t.k === "low" ? "wide" : ""}`} aria-expanded={open === t.k}
-            onClick={() => setOpen(open === t.k ? null : t.k)}>
-            <span class="ht-label">{t.label}<small>{t.when}</small></span>
-            <b class="num">{t.value}</b>
-            <span class="ht-foot">
-              {t.level ? <span class={`ht-status ${t.level}`}><i class={`dot ${t.level}`} />{STATUS[t.level]}</span> : <span class="ht-status">sem dados</span>}
-              <small>{t.target}</small>
-            </span>
-          </button>
-        ))}
+      {fTiles && future && fLvl ? (
+        <div class="health-verdict dual">
+          <div class="hv-row"><span class={`dot ${lvl}`} aria-hidden="true" /><div><b>Agora: {HEAD[lvl].toLowerCase()}</b><p>{sentence(h, periodLabel, false)}</p></div></div>
+          <div class="hv-row"><span class={`dot ${fLvl}`} aria-hidden="true" /><div><b>Previsto · {futureLabel}: {HEAD[fLvl].toLowerCase()}</b><p>{futureSentence(future, keys.includes("invested"))}</p></div></div>
+        </div>
+      ) : (
+        <div class={`health-verdict ${lvl}`}>
+          <span class={`dot ${lvl}`} aria-hidden="true" />
+          <div><b>{HEAD[lvl]}</b><p>{sentence(h, periodLabel, keys.includes("low"))}</p></div>
+        </div>
+      )}
+      {future ? <IncomeBar h={future} periodLabel={`previsto · ${futureLabel}`} verb="vai" /> : <IncomeBar h={h} periodLabel={periodLabel} />}
+      {fTiles && <div class="hd-legend"><span>Em destaque: previsto <small>({futureLabel})</small></span><span>· em cima: agora <small>({periodLabel}; fôlego de hoje)</small></span></div>}
+      <div class={`health-grid ${tiles.length === 3 ? "row3" : ""} ${fTiles ? "dual" : ""}`}>
+        {tiles.map((t, i) => {
+          const ft = fTiles?.[i];
+          return (
+            <button key={t.k} type="button" class={`health-tile ${t.level ?? "none"} ${open === t.k ? "on" : ""} ${t.k === "low" ? "wide" : ""}`} aria-expanded={open === t.k}
+              onClick={() => setOpen(open === t.k ? null : t.k)}>
+              {ft ? <>
+                <span class="ht-label">{t.label}</span>
+                <span class="ht-now num"><i class={`dot ${t.level ?? ""}`} />agora {t.value}</span>
+                <b class="num ht-fut"><i class={`dot ${ft.level ?? ""}`} />{ft.value}</b>
+                <span class="ht-foot"><small>{t.target}</small></span>
+              </> : <>
+                <span class="ht-label">{t.label}<small>{t.when}</small></span>
+                <b class="num">{t.value}</b>
+                <span class="ht-foot">
+                  {t.level ? <span class={`ht-status ${t.level}`}><i class={`dot ${t.level}`} />{STATUS[t.level]}</span> : <span class="ht-status">sem dados</span>}
+                  <small>{t.target}</small>
+                </span>
+              </>}
+            </button>
+          );
+        })}
       </div>
       {open && <Explain k={open} h={h} periodLabel={periodLabel} onClose={() => setOpen(null)} />}
+      {open && future && open !== "low" && <Explain k={open} h={future} periodLabel={`previsto · ${futureLabel}`} onClose={() => setOpen(null)} />}
     </>
   );
+}
+
+/** Frase da saúde prevista: sobra média, comprometido e fôlego no fim do horizonte. */
+function futureSentence(h: Health, withInvest: boolean): string {
+  const parts: string[] = [];
+  if (h.income > 0) {
+    if (withInvest && h.invested.rate !== null) parts.push(`investe ${pct(h.invested.rate)} da renda`);
+    parts.push(h.free.amount >= 0 ? `sobram ${pct(h.free.rate ?? 0)} em média` : `faltam ${pct(-(h.free.rate ?? 0))} da renda em média`);
+    if (h.committed.rate !== null) parts.push(`${pct(h.committed.rate)} comprometido`);
+  }
+  if (h.runway.months !== null) parts.push(`fôlego de ${fmtMonths(h.runway.months)} ${h.runway.months >= 0.95 && h.runway.months < 1.05 ? "mês" : "meses"} no fim`);
+  const s = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} e ${parts[parts.length - 1]}.` : parts.length ? `${parts[0]}.` : "Sem dados previstos.";
+  return s[0].toUpperCase() + s.slice(1);
 }
 
 function sentence(h: Health, periodLabel: string, withLow = true): string {
@@ -116,17 +154,17 @@ function Explain({ k, h, periodLabel, onClose }: { k: Key; h: Health; periodLabe
         <p class="muted small">Meta: até {pct(TARGETS.committed.good)} (amarelo até {pct(TARGETS.committed.warn)}).</p>
       </>}
       {k === "runway" && <>
-        <b>Fôlego · hoje</b>
+        <b>Fôlego · {periodLabel.startsWith("previsto") ? `${periodLabel} (no fim)` : "hoje"}</b>
         <p>Quantos meses você se manteria sem nenhuma receita, com o custo de vida atual.</p>
         <dl>
-          <dt>Saldo em contas</dt><dd class="num">{money(r.cash)}</dd>
+          <dt>{periodLabel.startsWith("previsto") ? "Saldo previsto no fim" : "Saldo em contas"}</dt><dd class="num">{money(r.cash)}</dd>
           {r.cardDebt > 0 && <><dt>Faturas em aberto</dt><dd class="num">−{money(r.cardDebt)}</dd></>}
           {r.liquidInvest > 0 ? <><dt>Investimentos de resgate rápido (líquido)</dt><dd class="num">+{money(r.liquidInvest)}</dd></> : null}
           <dt>Disponível</dt><dd class="num">{money(r.liquid)}</dd>
           <dt>Custo médio por mês</dt><dd class="num">{money(r.avgCost)}</dd>
         </dl>
         <p class="muted small">Resgate rápido = renda fixa, Tesouro e poupança (previdência, ações, fundos e cripto ficam de fora).
-          Custo médio de {r.costMonths.map(monthShort).join(", ")}{r.forecast ? " (previsto, ainda sem meses fechados)" : ""}. Meta: {TARGETS.runway.good} meses ou mais.</p>
+          Custo médio de {r.costMonths.length > 3 ? `${monthShort(r.costMonths[0])} a ${monthShort(r.costMonths[r.costMonths.length - 1])}` : r.costMonths.map(monthShort).join(", ")}{r.forecast ? " (previsto)" : ""}. Meta: {TARGETS.runway.good} meses ou mais.</p>
       </>}
       {k === "low" && <>
         <b>Ponto mais baixo · {monthLong(h.low.month)}</b>
@@ -143,7 +181,7 @@ function Explain({ k, h, periodLabel, onClose }: { k: Key; h: Health; periodLabe
 }
 
 /** Para onde foi a renda do período: custos | investido | sobra livre (ou "faltou", se passar da renda). */
-function IncomeBar({ h, periodLabel }: { h: Health; periodLabel: string }) {
+function IncomeBar({ h, periodLabel, verb = "foi" }: { h: Health; periodLabel: string; verb?: string }) {
   const out = h.cost + h.invested.amount;
   if (h.income <= 0 && out <= 0) return null;
   const base = Math.max(h.income, out) || 1;
@@ -152,7 +190,7 @@ function IncomeBar({ h, periodLabel }: { h: Health; periodLabel: string }) {
   const p = (v: number) => (h.income > 0 ? ` · ${pct(v / h.income)}` : "");
   return (
     <div class="income-bar">
-      <div class="ib-title">{h.income > 0 ? <>Para onde foi a renda · {periodLabel} <b class="num">{money(h.income)}</b></> : <>Sem receitas · {periodLabel}</>}</div>
+      <div class="ib-title">{h.income > 0 ? <>Para onde {verb} a renda · {periodLabel} <b class="num">{money(h.income)}</b></> : <>Sem receitas · {periodLabel}</>}</div>
       <div class="ib-bar" role="img" aria-label={`Custos ${money(h.cost)}, investido ${money(h.invested.amount)}, ${short ? `faltou ${money(-h.free.amount)}` : `sobra livre ${money(h.free.amount)}`}`}>
         <span class="ib-seg cost" style={{ width: w(h.cost) }} />
         <span class="ib-seg inv" style={{ width: w(h.invested.amount) }} />

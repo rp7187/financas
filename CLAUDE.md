@@ -46,7 +46,7 @@ Nenhuma versão nova pode perder ou tornar ilegível o que já foi gravado.
   Tela `VariableSheet` (linha da estimativa no Mês, cartão Fixas × variáveis, Ajustes → Previsões).
 - Análises → aba "Panorama" (`overview.ts`, `summary.tsx`): "Agora" (patrimônio financeiro = contas − faturas + investimentos
   líquidos; mês em curso; saúde do último mês fechado) e "Futuro" (saldo/patrimônio projetado 1–10 anos, marcos tirados de
-  parcelados/recorrentes/lançamentos grandes); "Considerar investimentos" desligado por padrão. "Gestão" = painel por período; Relatórios.
+  parcelados/recorrentes/lançamentos grandes); "Considerar investimentos" desligado por padrão; horizonte global (3m–10 anos) comanda a saúde prevista (`futureHealth`, "agora → previsto") e o futuro (gráfico de fluxo passado + previsto, `flowRows`) e simulação. "Gestão" = painel por período; Relatórios.
 - Versão servida fora do github.io (teste local) sincroniza só para baixo (`sync.READ_ONLY`).
 - Tags = `tags?: string[]` (opcional) em lançamento/recorrente/parcelado (texto livre; `allTags` lista as usadas).
   Busca da aba Mês e dos Relatórios encontra por tag; Relatórios têm filtro "Tags" ("" = sem tag).

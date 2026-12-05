@@ -2,12 +2,11 @@ import { useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
 import type { Store } from "../app";
 import { addMonths, monthDiff, monthLong, monthShort, thisMonth } from "../dates";
-import { balanceByMonth, byCategory, byProperty, byPurpose, byVehicle, expenseByNature, isOutlier, itemsFor, monthTotals, natureOf, type Basis, type Item, type Nature } from "../engine";
+import { byCategory, byProperty, byPurpose, byVehicle, expenseByNature, isOutlier, itemsFor, monthTotals, natureOf, type Basis, type Item, type Nature } from "../engine";
 import { PROPERTY_KIND, VEHICLE_KIND, colorOf, isInvestment, money, moneyCompact, reais, signedMoney } from "../model";
-import { FlowBalanceChart, NATURE_LABEL, NatureChart, type NatureFocus } from "./charts";
+import { NATURE_LABEL, NatureChart, type NatureFocus } from "./charts";
 import { variableNote } from "./variable-sheet";
 import { Icon, type IconName, AccountBadge } from "./icons";
-import { Simulator } from "./simulator";
 import { PageHead } from "./page-head";
 import { CategoryDetail } from "./category-detail";
 
@@ -48,7 +47,6 @@ export function Stats({ store, top, basis = "cash" }: { store: Store; top?: Comp
   const { data } = store;
   const [accountId, setAccountId] = useState("");
   const [flow, setFlow] = useState<"expense" | "income">("expense");
-  const [table, setTable] = useState(false);
   const [natTable, setNatTable] = useState(false);
   const [natSel, setNatSel] = useState<Nature | null>(null);
   const [natFocus, setNatFocus] = useState<NatureFocus>("all");
@@ -106,19 +104,6 @@ export function Stats({ store, top, basis = "cash" }: { store: Store; top?: Comp
     const outlier = its.filter(({ txn: t, estimate }) => !estimate && t.type === "expense" && natureOf(t) === "variable" && isOutlier(data, t)).reduce((s2, it) => s2 + it.txn.amount, 0);
     return { month: m, ...expenseByNature(its, acc), estimate: monthTotals(its, acc).estimate, outlier };
   });
-
-  // Mês a mês
-  const perMonth = chartMonths.map((m) => {
-    const its = statsItems(data, m);
-    const t = monthTotals(its, acc);
-    const nt = expenseByNature(its, acc);
-    return { month: m, income: t.income, expense: t.expense + t.estimate, committed: nt.fixed + nt.installment };
-  });
-  const balance = balanceByMonth(data, chartMonths[0], chartMonths[chartMonths.length - 1], acc);
-  const flowRows = perMonth.map((r, i) => ({ ...r, balance: balance[i].balance }));
-  // Saldo no início (fim do mês anterior ao período) e no fim do período
-  const [balStart, ...balRest] = balanceByMonth(data, addMonths(start, -1), end, acc);
-  const balEnd = balRest[balRest.length - 1] ?? balStart;
 
   // Imóveis e veículos: total no período; média só sobre os meses desde o 1º custo dentro do período
   const costRows = (list: AssetLike[], by: (its: Item[]) => Map<string, number>, kinds: Record<string, { label: string; emoji: string }>): CostRow[] => {
@@ -364,31 +349,6 @@ export function Stats({ store, top, basis = "cash" }: { store: Store; top?: Comp
       {data.properties.length > 0 && <CostCard icon="home" title="Custos por imóvel" rows={propRows} n={n} onPick={setPropSel} />}
       {data.vehicles.length > 0 && <CostCard icon="car" title="Custos por veículo" rows={vehRows} n={n} onPick={setVehSel} />}
 
-      {/* ---------- Fluxo e saldo ---------- */}
-      <section class="card">
-        <CardHead icon="trend" tone="brand" title="Fluxo e saldo" sub={n === 1 ? `6 meses até ${monthShort(start)}` : label}
-          right={<button type="button" class="link" onClick={() => setTable(!table)}>{table ? "ocultar tabela" : "ver tabela"}</button>} />
-        <div class="bal-sum">
-          <div><span>Saldo em {monthShort(addMonths(start, -1))}</span><b class="num">{money(balStart.balance)}</b></div>
-          <Icon name="chevR" class="bal-arrow" />
-          <div><span>Saldo em {monthShort(end)}{end > cur ? " (previsto)" : ""}</span><b class="num">{money(balEnd.balance)}</b></div>
-          <span class={`delta ${balEnd.balance - balStart.balance >= 0 ? "good" : "bad"}`}>{balEnd.balance - balStart.balance >= 0 ? "▲" : "▼"} {money(Math.abs(balEnd.balance - balStart.balance))}</span>
-        </div>
-        <FlowBalanceChart key={chartMonths[0] + n} rows={flowRows} current={cur} />
-        {table && (
-          <div class="table-wrap">
-            <table>
-              <thead><tr><th>R$</th><th>Receitas</th><th>Despesas</th><th>Result.</th><th>Saldo fim</th></tr></thead>
-              <tbody>{flowRows.map((r) => (
-                <tr key={r.month}><td>{monthShort(r.month)}{r.month > cur ? "°" : ""}</td><td>{reais(r.income)}</td><td>{reais(r.expense)}</td>
-                  <td class={r.income - r.expense < 0 ? "expense" : ""}>{reais(r.income - r.expense)}</td><td>{reais(r.balance)}</td></tr>
-              ))}</tbody>
-            </table>
-            <p class="muted small">° meses futuros (previsto: recorrentes, parcelas, pendentes e gastos variáveis estimados{data.variable.avg ? ` — ${money(data.variable.avg)}/mês` : ""}).{data.cards.size > 0 && " Despesas no cartão contam no mês da compra; no saldo, saem no vencimento da fatura."}</p>
-          </div>
-        )}
-      </section>
-
       {catSel !== null && (
         <CategoryDetail store={store} categoryId={catSel} period={label}
           items={items.filter(({ txn: t, estimate }) => !estimate && t.type === flow && (t.categoryId ?? "") === catSel && (!acc || t.accountId === acc))}
@@ -413,8 +373,6 @@ export function Stats({ store, top, basis = "cash" }: { store: Store; top?: Comp
           onClose={() => setVehSel(null)} />
       )}
 
-      {/* ---------- Simulação ---------- */}
-      <Simulator store={store} />
     </>
   );
 }
