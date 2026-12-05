@@ -1200,3 +1200,13 @@ label.toggle.fut-toggle { display: flex; cursor: pointer; }
 .milestones.after .ms { opacity: 0.8; }
 .ms-main small { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; white-space: nowrap; }
 .ms-tag { margin-left: 0; }
+.hero-acc { position: relative; z-index: 1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-top: 10px; padding: 9px 12px; border-radius: 14px; background: rgb(255 255 255 / 0.1); font-size: 13px; color: rgb(255 255 255 / 0.8); }
+.hero-acc b { font-size: 17px; color: #fff; font-weight: 750; }
+.hero-acc b.neg { color: #fdba8c; }
+.hero-acc small { font-size: 12.5px; color: rgb(255 255 255 / 0.75); margin-left: auto; }
+.hero-acc small b { font-size: 13px; }
+/* Gestão: resultado do período e acumulado lado a lado */
+.hero-results.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; position: relative; z-index: 1; }
+.hero-results.two .hero-amount { font-size: 30px; }
+.hero-results .hr-acc { padding-left: 12px; border-left: 1px solid rgb(255 255 255 / 0.18); }
+@media (max-width: 380px) { .hero-results.two .hero-amount { font-size: 25px; } }

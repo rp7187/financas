@@ -128,6 +128,10 @@ export function Stats({ store, top, basis = "cash" }: { store: Store; top?: Comp
 
   // Custo × investimento
   const pur = byPurpose(data, items, acc);
+  // Acumulado: resultado de todos os meses desde o 1º lançamento até o fim do período (mesma visão e conta da tela)
+  const accItems = firstData <= end ? filterAcc(collect(range(firstData, monthDiff(firstData, end) + 1))) : [];
+  const accTot = monthTotals(accItems, acc);
+  const accResult = accTot.income - accTot.expense - accTot.estimate;
   const purPrev = byPurpose(data, prevItems, acc);
   const purTotal = pur.cost + pur.investment;
   const purRows = chartMonths.map((m) => ({ month: m, ...byPurpose(data, filterAcc(statsItems(data, m)), acc) }));
@@ -165,8 +169,18 @@ export function Stats({ store, top, basis = "cash" }: { store: Store; top?: Comp
           ))}
         </div>
 
-        <p class="hero-label">Resultado do período</p>
-        <div class="hero-amount num">{money(result)}</div>
+        <div class={`hero-results ${accItems.length > 0 ? "two" : ""}`}>
+          <div>
+            <p class="hero-label">Resultado do período</p>
+            <div class="hero-amount num">{money(result)}</div>
+          </div>
+          {accItems.length > 0 && (
+            <div class="hr-acc">
+              <p class="hero-label">Acumulado{end > cur ? " (com previsto)" : ""}</p>
+              <div class="hero-amount num">{money(accResult)}</div>
+            </div>
+          )}
+        </div>
         <div class="hero-sub">
           {tot.income ? <><b>{pct(result, tot.income)}%</b> das receitas {result >= 0 ? "sobram" : "faltam"}</> : "sem receitas no período"}
           {hasPrev && <> · {signedMoney(result - (prevTot.income - prevTot.expense))} vs {prevLabel}</>}
