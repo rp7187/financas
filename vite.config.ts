@@ -19,4 +19,6 @@ export default defineConfig({
   base: "./",
   plugins: [preact(), swVersion()],
   build: { target: "es2020" },
+  // teste no celular pela rede local: aceita o nome do Mac (ex.: MacBook.local), que não muda como o IP
+  preview: { allowedHosts: [".local"] },
 });

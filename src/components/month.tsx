@@ -1,13 +1,13 @@
 import { TagPills } from "./tag-input";
 import { useState, useEffect } from "preact/hooks";
 import type { Store } from "../app";
-import { addMonths, dayLabel, dayMonth, monthLong, thisMonth, todayISO } from "../dates";
+import { addMonths, dayLabel, dayMonth, monthLong, monthShort, thisMonth, todayISO } from "../dates";
 import { balanceByMonth, bill, cardFutureCharges, currentBalance, effect, monthItems, monthTotals, type Item } from "../engine";
 import { JoinBanner } from "./family-sync";
 import { variableNote } from "./variable-sheet";
 import { MonthCategories } from "./month-categories";
 import { SwipeRow, UndoToast, type SwipeAction } from "./swipe";
-import { colorOf, money, signedMoney, uid, type Account, type Txn } from "../model";
+import { colorOf, money, moneyCompact, signedMoney, uid, type Account, type Txn } from "../model";
 import { Icon, AccountBadge } from "./icons";
 
 type View = "all" | "toPay" | "paid" | "income";
@@ -46,6 +46,8 @@ export function MonthView({ store }: { store: Store }) {
   const cardAcc = accObj && data.cards.has(accObj.id) && accObj.closingDay && accObj.dueDay ? accObj : undefined;
   const today = todayISO();
   const ratio = tot.income > 0 ? tot.expense / tot.income : tot.expense > 0 ? 1.01 : 0;
+  // resultado do mês: receitas − despesas (inclui a estimativa de variáveis ainda não lançados)
+  const result = tot.income - tot.expense - tot.estimate;
   const toPay = tot.expense - tot.expensePaid + tot.bills;
   const paidShare = tot.expense > 0 ? tot.expensePaid / tot.expense : 0;
   const pendingExpItems = items.filter(({ txn: t, bill, estimate }) => !estimate && (!!bill || (t.type === "expense" && !t.paid && (!acc || t.accountId === acc))));
@@ -134,38 +136,43 @@ export function MonthView({ store }: { store: Store }) {
           </div>
           <button type="button" class="glass-btn" aria-label="Próximo mês" onClick={() => setMonth(addMonths(month, 1))}><Icon name="chevR" /></button>
         </div>
-        {cardAcc ? <CardBillHero store={store} card={cardAcc} month={month} /> : acc && isCurrent ? (
-          <>
-            <p class="hero-label">Saldo atual · {accObj?.name}</p>
-            <div class="hero-amount num">{money(now)}</div>
-            <div class="hero-sub">Previsto no fim do mês <b class="num">{money(projected)}</b>{projected !== now ? ` (${projected > now ? "+" : "−"}${money(Math.abs(projected - now))} até lá)` : ""}</div>
-          </>
-        ) : (
-          <>
-            <p class="hero-label">{month < thisMonth() ? "Saldo no fim do mês" : "Saldo previsto no fim do mês"}{accObj ? ` · ${accObj.name}` : ""}</p>
-            <div class="hero-amount num">{money(projected)}</div>
-            {isCurrent && <div class="hero-sub">Saldo agora <b class="num">{money(now)}</b></div>}
-          </>
-        )}
-        {isCurrent && cardDebt > 0 && <div class="hero-sub">Faturas em aberto <b class="num">{money(cardDebt)}</b> · livre <b class="num">{money(now - cardDebt)}</b></div>}
-        {tot.estimate > 0 && <div class="hero-sub">Inclui <b class="num">{money(tot.estimate)}</b> de gastos variáveis previstos</div>}
-        <div class="hero-tiles">
-          <button type="button" class={`tile wide ${view === "income" ? "active" : ""}`} aria-pressed={view === "income"} onClick={() => pick("income")}>
-            <span class="tile-head"><span class="tile-icon in"><Icon name="down" /></span>Receitas<Icon name="chevR" class="tile-chev" /></span>
-            <div class="tile-row">
-              <b class="num">{money(tot.income)}</b>
-              <small>{tot.income === 0 ? "nenhuma no mês" : tot.incomePaid === tot.income ? "✓ tudo recebido" : <>falta receber <b class="num">{money(tot.income - tot.incomePaid)}</b></>}</small>
+        {cardAcc ? <CardBillHero store={store} card={cardAcc} month={month} /> : (
+          <div class="hero-pair">
+            {isCurrent ? (
+              <div class="hp-card main dual">
+                <span>Saldo{accObj ? ` · ${accObj.name}` : ""}</span>
+                <div class="hp-row"><em>agora</em><b class="num">{money(now)}</b></div>
+                <div class="hp-row"><em>fim do mês</em><b class="num">{money(projected)}</b></div>
+              </div>
+            ) : (
+              <div class="hp-card main">
+                <span>{month < thisMonth() ? "Saldo no fim do mês" : "Saldo previsto no fim"}{accObj ? ` · ${accObj.name}` : ""}</span>
+                <b class="num">{money(projected)}</b>
+              </div>
+            )}
+            <div class="hp-card main">
+              <span>{month >= thisMonth() ? "Resultado previsto" : "Resultado do mês"}</span>
+              <b class={`num ${result < 0 ? "neg" : ""}`}>{signedMoney(result)}</b>
+              <small>{tot.estimate > 0 ? `inclui ${moneyCompact(tot.estimate)} estimado` : "receitas − despesas"}</small>
             </div>
+          </div>
+        )}
+        <div class="hero-tiles row3">
+          <button type="button" class={`tile ${view === "income" ? "active" : ""}`} aria-pressed={view === "income"} onClick={() => pick("income")}>
+            <span class="tile-head"><span class="tile-icon in"><Icon name="down" /></span>Receitas</span>
+            <b class="num">{moneyCompact(tot.income)}</b>
+            <small>{tot.income === 0 ? "nenhuma" : tot.incomePaid === tot.income ? "✓ recebido" : `falta ${moneyCompact(tot.income - tot.incomePaid)}`}</small>
           </button>
           <button type="button" class={`tile ${view === "paid" ? "active" : ""}`} aria-pressed={view === "paid"} onClick={() => pick("paid")}>
-            <span class="tile-head"><span class="tile-icon paid"><Icon name="check" /></span>Pago<Icon name="chevR" class="tile-chev" /></span>
-            <b class="num">{money(tot.expensePaid)}</b>
-            <small>de {money(tot.expense)} em despesas{data.cards.size ? " (inclui cartão)" : ""}</small>
+            <span class="tile-head"><span class="tile-icon paid"><Icon name="check" /></span>Pago</span>
+            <b class="num">{moneyCompact(tot.expensePaid)}</b>
+            <small>de {moneyCompact(tot.expense)}</small>
           </button>
           <button type="button" class={`tile ${toPay > 0 ? "due" : ""} ${overdueExp ? "late" : ""} ${view === "toPay" ? "active" : ""}`} aria-pressed={view === "toPay"} onClick={() => pick("toPay")}>
-            <span class="tile-head"><span class="tile-icon out"><Icon name="up" /></span>Falta pagar<Icon name="chevR" class="tile-chev" /></span>
-            <b class="num">{money(toPay)}</b>
-            <small>{toPay === 0 ? (tot.expense ? "✓ tudo pago" : "nenhuma despesa") : `${plural(pendingExp - pendingBills, "conta", "contas", pendingBills ? "fatura" : "", pendingBills ? "faturas" : "", pendingBills)}${overdueExp ? ` · ${overdueExp} vencida${overdueExp > 1 ? "s" : ""}` : ""}`}</small>
+            <span class="tile-head"><span class="tile-icon out"><Icon name="up" /></span>Falta pagar</span>
+            <b class="num">{moneyCompact(toPay)}</b>
+            <small>{toPay === 0 ? (tot.expense ? "✓ tudo pago" : "nenhuma") : `${plural(pendingExp - pendingBills, "conta", "contas", pendingBills ? "fatura" : "", pendingBills ? "faturas" : "", pendingBills)}${overdueExp ? ` · ${overdueExp} vencida${overdueExp > 1 ? "s" : ""}` : ""}`}</small>
+            {isCurrent && !acc && cardDebt - tot.bills >= 100 && <small class="tile-next">+ {moneyCompact(cardDebt - tot.bills)} em {monthShort(addMonths(month, 1)).slice(0, 3)}</small>}
           </button>
         </div>
         {tot.expense > 0 && (
