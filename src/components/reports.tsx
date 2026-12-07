@@ -30,17 +30,19 @@ export type Query = {
 const cur = () => thisMonth();
 const yearOf = (m: string) => m.slice(0, 4);
 const PRESETS: { id: string; label: string; range: () => [string, string] }[] = [
-  { id: "month", label: "Este mês", range: () => [cur(), cur()] },
   { id: "last", label: "Mês passado", range: () => [addMonths(cur(), -1), addMonths(cur(), -1)] },
+  { id: "month", label: "Este mês", range: () => [cur(), cur()] },
+  { id: "next", label: "Próximo mês", range: () => [addMonths(cur(), 1), addMonths(cur(), 1)] },
+  { id: "12m", label: "Últimos 12 meses", range: () => [addMonths(cur(), -11), cur()] },
+  { id: "lastYear", label: "Ano passado", range: () => { const y = Number(yearOf(cur())) - 1; return [`${y}-01`, `${y}-12`]; } },
   { id: "year", label: "Este ano", range: () => [`${yearOf(cur())}-01`, `${yearOf(cur())}-12`] },
   { id: "restOfYear", label: "Até o fim do ano", range: () => [cur(), `${yearOf(cur())}-12`] },
-  { id: "lastYear", label: "Ano passado", range: () => { const y = Number(yearOf(cur())) - 1; return [`${y}-01`, `${y}-12`]; } },
   { id: "nextYear", label: "Próximo ano", range: () => { const y = Number(yearOf(cur())) + 1; return [`${y}-01`, `${y}-12`]; } },
-  { id: "12m", label: "Últimos 12 meses", range: () => [addMonths(cur(), -11), cur()] },
 ];
+const DEFAULT_PRESET = () => PRESETS.find((p) => p.id === "year")!;
 
 const EMPTY: Omit<Query, "from" | "to"> = { flow: "expense", status: "all", text: "", estimate: true, group: "category", cats: [], accs: [], props: [], vehs: [], tags: [], natures: [], focus: undefined };
-const fresh = (): Query => { const [from, to] = PRESETS[2].range(); return { ...EMPTY, from, to }; };
+const fresh = (): Query => { const [from, to] = DEFAULT_PRESET().range(); return { ...EMPTY, from, to }; };
 let remembered: Query | null = null; // a consulta continua ao trocar de aba
 let rememberedHistory: Query[] = []; // passos anteriores (para "Voltar")
 
@@ -114,7 +116,7 @@ export function Reports({ store, top, basis = "cash" }: { store: Store; top?: Co
     const n = { ...q, ...p }; remembered = n; setQ(n); setLimit(60);
   };
   const back = () => { const prev = history[history.length - 1]; if (!prev) return; setHistory(history.slice(0, -1)); remembered = prev; setQ(prev); setLimit(60); };
-  const [pick, setPick] = useState<null | "flow" | "status" | "cats" | "accs" | "props" | "vehs" | "tags" | "natures" | "period">(null);
+  const [pick, setPick] = useState<null | "flow" | "status" | "cats" | "accs" | "props" | "vehs" | "tags" | "natures" | "period" | "periods">(null);
   const [limit, setLimit] = useState(60);
   const [msg, setMsg] = useState<string | null>(null);
 
@@ -133,12 +135,14 @@ export function Reports({ store, top, basis = "cash" }: { store: Store; top?: Co
   const label = focus ? monthLong(focus) : rangeLabel(from, to);
   const prevLabel = focus ? monthLong(addMonths(focus, -1)) : rangeLabel(addMonths(from, -len), addMonths(to, -len));
   /** Desmarcar o período (tocar de novo, ou ✕ na etiqueta): volta ao padrão, este ano. */
-  const [defFrom, defTo] = PRESETS[2].range();
+  const [defFrom, defTo] = DEFAULT_PRESET().range();
   const isDefaultPeriod = from === defFrom && to === defTo;
   const unselectPeriod = () => { if (!isDefaultPeriod) set({ from: defFrom, to: defTo, focus: undefined }); };
   const toggleFocus = (m: string) => set({ focus: focus === m ? undefined : m }, false);
   const prevTotal = prevRows.reduce((s, r) => s + valueOf(q, r), 0);
-  const preset = PRESETS.find((p) => { const [a, b] = p.range(); return a === from && b === to; });
+  // quando dois atalhos dão o mesmo intervalo (ex.: em dezembro, "Este ano" = "Últimos 12 meses"), vale o ano
+  const matches = (p: (typeof PRESETS)[number]) => { const [a, b] = p.range(); return a === from && b === to; };
+  const preset = [DEFAULT_PRESET(), ...PRESETS].find(matches);
   const hasFuture = to >= cur();
   const realCount = rows.filter((r) => !r.estimate).length;
 
@@ -232,23 +236,8 @@ export function Reports({ store, top, basis = "cash" }: { store: Store; top?: Co
 
       {/* ---------- Consulta ---------- */}
       <section class="card rep-query">
-        <span class="rep-section">Período</span>
-        <div class="rep-periods" role="group" aria-label="Período">
-          {PRESETS.map((p) => {
-            const [a, b] = p.range();
-            return (
-              <button key={p.id} type="button" class={preset?.id === p.id ? "on" : ""} aria-pressed={preset?.id === p.id}
-                onClick={() => { if (a !== from || b !== to || focus) set({ from: a, to: b, focus: undefined }); else unselectPeriod(); }}>
-                <b>{p.label}</b><small>{shortRange(a, b)}</small>
-              </button>
-            );
-          })}
-          <button type="button" class={!preset ? "on" : ""} aria-pressed={!preset} onClick={() => setPick("period")}>
-            <b><Icon name="calendar" />Escolher meses</b><small>{!preset ? shortRange(from, to) : "de … até …"}</small>
-          </button>
-        </div>
-        <span class="rep-section">Filtros</span>
         <div class="chips rep-filters">
+          <FilterChip on={!isDefaultPeriod} onClick={() => setPick("periods")}>Período: {preset ? preset.label.toLowerCase() : shortRange(from, to)}</FilterChip>
           <FilterChip on={q.flow !== "expense"} onClick={() => setPick("flow")}>Tipo: {FLOW_SHORT[q.flow]}</FilterChip>
           <FilterChip on={q.cats.length > 0} onClick={() => setPick("cats")}>{chipLabel("Categorias", q.cats, data.categories, "Sem categoria")}</FilterChip>
           <FilterChip on={q.accs.length > 0} onClick={() => setPick("accs")}>{chipLabel("Contas", q.accs, data.accounts, "—")}</FilterChip>
@@ -390,6 +379,10 @@ export function Reports({ store, top, basis = "cash" }: { store: Store; top?: Co
         {list.length > limit && <button type="button" class="btn ghost wide" onClick={() => setLimit(limit + 100)}>Mostrar mais ({list.length - limit})</button>}
       </section>
 
+      {pick === "periods" && <ChoiceSheet title="Período" value={preset?.id ?? "custom"}
+        options={[...PRESETS.map((p) => { const [a, b] = p.range(); return { id: p.id, label: `${p.label} · ${shortRange(a, b)}` }; }), { id: "custom", label: "Escolher meses…" }]}
+        onPick={(v) => { if (v === "custom") { setPick("period"); return; } const [a, b] = PRESETS.find((p) => p.id === v)!.range(); set({ from: a, to: b, focus: undefined }); setPick(null); }}
+        onClose={() => setPick(null)} />}
       {pick === "period" && <PeriodSheet from={from} to={to} onDone={(a, b) => { set({ from: a, to: b, focus: undefined }); setPick(null); }} onClose={() => setPick(null)} />}
       {pick === "flow" && <ChoiceSheet title="Receita ou despesa?" value={q.flow} options={(["expense", "income", "both"] as Flow[]).map((k) => ({ id: k, label: FLOW_LABEL[k] }))} onPick={(v) => { set({ flow: v as Flow, cats: [] }); setPick(null); }} onClose={() => setPick(null)} />}
       {pick === "status" && <ChoiceSheet title="Situação" value={q.status} options={(["all", "done", "planned"] as Status[]).map((k) => ({ id: k, label: STATUS_LABEL[k] }))} onPick={(v) => { set({ status: v as Status }); setPick(null); }} onClose={() => setPick(null)} />}
