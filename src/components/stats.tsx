@@ -133,7 +133,7 @@ export function Stats({ store, top, basis = "cash" }: { store: Store; top?: Comp
   const purRows = chartMonths.map((m) => ({ month: m, ...byPurpose(data, filterAcc(statsItems(data, m)), acc) }));
 
   const pct = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 100) : 0);
-  const vsPrev = (v: number, p: number) => (p ? `${signedMoney(v - p)} vs ${prevLabel}` : "");
+  const shortVs = (v: number, p: number) => (p ? `${signedMoney(v - p).replace(/,\d\d$/, "")} vs ${n === 1 ? prevLabel.slice(0, 3) : "ant."}` : "");
   const ratio = tot.income > 0 ? expenseAll / tot.income : expenseAll > 0 ? 1.01 : 0;
   const hasPrev = prevTot.income + prevTot.expense > 0;
 
@@ -165,23 +165,23 @@ export function Stats({ store, top, basis = "cash" }: { store: Store; top?: Comp
           ))}
         </div>
 
-        <p class="hero-label">Resultado do período</p>
-        <div class="hero-amount num">{money(result)}</div>
-        <div class="hero-sub">
-          {tot.income ? <><b>{pct(result, tot.income)}%</b> das receitas {result >= 0 ? "sobram" : "faltam"}</> : "sem receitas no período"}
-          {hasPrev && <> · {signedMoney(result - (prevTot.income - prevTot.expense))} vs {prevLabel}</>}
-        </div>
-        {pur.investment > 0 && <div class="hero-sub">Investido no período <b class="num">{money(pur.investment)}</b> (já descontado do resultado)</div>}
-        <div class="hero-tiles">
+        <div class="hero-tiles row3">
+          <div class="tile">
+            <span class="tile-head">Resultado</span>
+            <b class={`num ${result < 0 ? "neg" : ""}`}>{moneyCompact(result)}</b>
+            <small>{tot.income ? `${pct(result, tot.income)}% das receitas` : "sem receitas"}</small>
+            {hasPrev && <small>{shortVs(result, prevTot.income - prevTot.expense)}</small>}
+          </div>
           <div class="tile">
             <span class="tile-head"><span class="tile-icon in"><Icon name="down" /></span>Receitas</span>
-            <b class="num">{money(tot.income)}</b>
-            <small>{vsPrev(tot.income, prevTot.income) || " "}</small>
+            <b class="num">{moneyCompact(tot.income)}</b>
+            <small>{shortVs(tot.income, prevTot.income) || " "}</small>
           </div>
           <div class="tile">
             <span class="tile-head"><span class="tile-icon out"><Icon name="up" /></span>Despesas</span>
-            <b class="num">{money(expenseAll)}</b>
-            <small>{tot.estimate ? `inclui ${moneyCompact(tot.estimate)} estimado` : vsPrev(tot.expense, prevTot.expense) || " "}</small>
+            <b class="num">{moneyCompact(expenseAll)}</b>
+            {pur.investment > 0 && <small>{moneyCompact(pur.investment)} investido</small>}
+            <small>{tot.estimate ? `${moneyCompact(tot.estimate)} estimado` : shortVs(tot.expense, prevTot.expense) || " "}</small>
           </div>
         </div>
         {(tot.income > 0 || tot.expense > 0) && (
