@@ -444,18 +444,25 @@ function Quick({ store, onPick }: { store: Store; onPick: (p: Partial<Query>) =>
   const { data } = store;
   const y = Number(yearOf(cur()));
   const yr = (n: number): [string, string] => [`${n}-01`, `${n}-12`];
-  const items: { label: string; sub: string; icon: "trend" | "tag" | "home" | "car" | "down" | "up" | "calendar"; q: Partial<Query> }[] = [
-    { label: `Despesas até o fim de ${y}`, sub: `falta pagar até dez/${String(y).slice(2)}`, icon: "up", q: { ...EMPTY, from: cur(), to: `${y}-12`, status: "planned", group: "month" } },
-    { label: `Receitas até o fim de ${y}`, sub: `falta receber até dez/${String(y).slice(2)}`, icon: "down", q: { ...EMPTY, flow: "income", from: cur(), to: `${y}-12`, status: "planned", group: "month" } },
-    { label: `Despesas previstas ${y + 1}`, sub: "próximo ano, por mês", icon: "up", q: { ...EMPTY, from: yr(y + 1)[0], to: yr(y + 1)[1], group: "month" } },
-    { label: `Receitas previstas ${y + 1}`, sub: "próximo ano, por mês", icon: "down", q: { ...EMPTY, flow: "income", from: yr(y + 1)[0], to: yr(y + 1)[1], group: "month" } },
-    { label: `${y} por categoria`, sub: "despesas deste ano", icon: "tag", q: { ...EMPTY, from: yr(y)[0], to: yr(y)[1], group: "category" } },
+  type QuickItem = { label: string; sub: string; icon: "trend" | "tag" | "home" | "car" | "down" | "up" | "calendar"; q: Partial<Query> };
+  const next = addMonths(cur(), 1);
+  // do passado para o futuro; em cada linha, despesas à esquerda e receitas (ou o par) à direita
+  const past: QuickItem[] = [
     { label: "Mês passado por categoria", sub: monthLong(addMonths(cur(), -1)), icon: "calendar", q: { ...EMPTY, from: addMonths(cur(), -1), to: addMonths(cur(), -1), group: "category" } },
+    { label: `${y} por categoria`, sub: "despesas deste ano", icon: "tag", q: { ...EMPTY, from: yr(y)[0], to: yr(y)[1], group: "category" } },
     ...(data.vehicles.length ? [{ label: `Veículos em ${y}`, sub: "custo de cada veículo", icon: "car" as const, q: { ...EMPTY, from: yr(y)[0], to: yr(y)[1], group: "vehicle" as const, vehs: data.vehicles.map((v) => v.id) } }] : []),
     ...(data.properties.length ? [{ label: `Imóveis em ${y}`, sub: "custo de cada imóvel", icon: "home" as const, q: { ...EMPTY, from: yr(y)[0], to: yr(y)[1], group: "property" as const, props: data.properties.map((p) => p.id) } }] : []),
     { label: `Receitas de ${y}`, sub: "por mês", icon: "down", q: { ...EMPTY, flow: "income", from: yr(y)[0], to: yr(y)[1], group: "month" } },
   ];
-  return (
+  const ahead: QuickItem[] = [
+    { label: "Despesas próximo mês", sub: `${monthLong(next)} · por categoria`, icon: "up", q: { ...EMPTY, from: next, to: next, group: "category" } },
+    { label: "Receitas próximo mês", sub: `${monthLong(next)} · por categoria`, icon: "down", q: { ...EMPTY, flow: "income", from: next, to: next, group: "category" } },
+    { label: `Despesas até o fim de ${y}`, sub: `falta pagar até dez/${String(y).slice(2)}`, icon: "up", q: { ...EMPTY, from: cur(), to: `${y}-12`, status: "planned", group: "month" } },
+    { label: `Receitas até o fim de ${y}`, sub: `falta receber até dez/${String(y).slice(2)}`, icon: "down", q: { ...EMPTY, flow: "income", from: cur(), to: `${y}-12`, status: "planned", group: "month" } },
+    { label: `Despesas previstas ${y + 1}`, sub: "próximo ano, por mês", icon: "up", q: { ...EMPTY, from: yr(y + 1)[0], to: yr(y + 1)[1], group: "month" } },
+    { label: `Receitas previstas ${y + 1}`, sub: "próximo ano, por mês", icon: "down", q: { ...EMPTY, flow: "income", from: yr(y + 1)[0], to: yr(y + 1)[1], group: "month" } },
+  ];
+  const list = (items: QuickItem[]) => (
     <div class="rep-quick">
       {items.map((it) => (
         <button key={it.label} type="button" class="rep-quick-item" onClick={() => onPick(it.q)}>
@@ -464,6 +471,14 @@ function Quick({ store, onPick }: { store: Store; onPick: (p: Partial<Query>) =>
         </button>
       ))}
     </div>
+  );
+  return (
+    <>
+      <p class="rep-quick-head">O que já aconteceu</p>
+      {list(past)}
+      <p class="rep-quick-head">O que vem pela frente</p>
+      {list(ahead)}
+    </>
   );
 }
 
