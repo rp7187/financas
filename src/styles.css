@@ -1228,3 +1228,6 @@ label.toggle.fut-toggle { display: flex; cursor: pointer; }
 @media (max-width: 380px) { .hp-card.main.dual .hp-row b { font-size: 15px; } }
 .hero-tiles.row3 .tile b.neg { color: #fdba8c; }
 .rep-quick-head { margin: 4px 4px 8px; font-size: 13px; font-weight: 650; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+/* deslizar para a esquerda: tirar/devolver das análises */
+.swipe-bg.stats { background: var(--brand); justify-content: flex-end; }
+.swipe-bg.right button { height: 100%; min-width: 88px; border: 0; background: none; color: #fff; font-weight: 650; font-size: 13px; line-height: 1.2; padding: 0 10px; cursor: pointer; }

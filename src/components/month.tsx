@@ -113,15 +113,20 @@ export function MonthView({ store }: { store: Store }) {
     return t.paid ? { label: `Não ${verb.toLowerCase()}`, tone: "unpay", run: () => togglePaid(it) } : { label: verb, tone: "pay", run: () => togglePaid(it) };
   };
   // Deslizar para a esquerda: excluir (recorrente = pula só este mês; parcela = só esta parcela), com Desfazer.
-  const delAction = (it: Item): SwipeAction | undefined => {
-    if (it.estimate || it.bill) return undefined;
+  // deslizar para a esquerda: tira (ou devolve) o lançamento das análises; excluir fica só no detalhe
+  const statsAction = (it: Item): SwipeAction | undefined => {
+    const t = it.txn;
+    if (it.estimate || it.bill || t.type === "transfer") return undefined;
+    const off = !!t.noStats;
     return {
-      label: "Excluir", tone: "del", run: async () => {
-        const t = it.txn;
-        const rec = it.virtual ? ({ ...t, id: uid() } as Txn) : t; // mês previsto: grava a marca "mês pulado"
-        await store.del([rec]);
-        const text = it.rule ? "Recorrente: este mês foi pulado" : it.plan ? `Parcela ${t.installment}/${it.plan.count} excluída` : "Lançamento excluído";
-        setToast({ text, key: Date.now(), undo: () => { const { deleted: _d, ...back } = rec; store.put([back as Txn]); } });
+      label: off ? "Incluir nas análises" : "Tirar das análises", tone: "stats", run: async () => {
+        // mês previsto de recorrente: grava o mês (como ao marcar pago) já com a marca
+        const base = it.virtual ? ({ ...t, id: uid() } as Txn) : t;
+        const { noStats: _n, ...clean } = base;
+        const next = (off ? clean : { ...base, noStats: true }) as Txn;
+        await store.put([next]);
+        setToast({ text: off ? "Voltou para as análises" : "Fora das análises (continua no saldo)", key: Date.now(),
+          undo: () => { const { noStats: _x, ...c2 } = next; store.put([(off ? { ...next, noStats: true } : c2) as Txn]); } });
       },
     };
   };
@@ -269,7 +274,7 @@ export function MonthView({ store }: { store: Store }) {
             </div>
             <ul class="group">
               {list.map((it) => (
-                <SwipeRow key={it.txn.id} id={it.txn.id} openId={openId} setOpenId={setOpenId} left={payAction(it)} right={delAction(it)}>
+                <SwipeRow key={it.txn.id} id={it.txn.id} openId={openId} setOpenId={setOpenId} left={payAction(it)} right={statsAction(it)}>
                   <Row store={store} it={it} accountId={acc} onToggle={() => togglePaid(it)} />
                 </SwipeRow>
               ))}
@@ -277,7 +282,7 @@ export function MonthView({ store }: { store: Store }) {
           </section>
         );
       })}
-      {shown.length > 0 && <p class="hint-line">Deslize para a direita para marcar como pago · para a esquerda para excluir.</p>}
+      {shown.length > 0 && <p class="hint-line">Deslize para a direita para marcar como pago · para a esquerda para tirar das análises.</p>}
       </>}
       <UndoToast toast={toast} onDone={() => setToast(null)} />
     </>

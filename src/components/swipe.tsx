@@ -8,7 +8,7 @@ import type { ComponentChildren } from "preact";
  * A rolagem vertical continua nativa (touch-action: pan-y); o gesto só vale se for claramente horizontal.
  */
 
-export type SwipeAction = { label: string; tone: "pay" | "unpay" | "del"; run: () => void };
+export type SwipeAction = { label: string; tone: "pay" | "unpay" | "del" | "stats"; run: () => void };
 
 const TRIGGER = 72; // px para disparar a ação da direita / abrir o Excluir
 const OPEN = 88; // largura do botão Excluir aberto
@@ -89,7 +89,7 @@ export function SwipeRow({ id, openId, setOpenId, left, right, children, tag = "
         <div class={`swipe-bg ${left!.tone} ${dx > TRIGGER ? "armed" : ""}`} aria-hidden="true"><span>{left!.label}</span></div>
       )}
       {showRight && (
-        <div class={`swipe-bg del ${dx < -g.current.width * FULL ? "armed" : ""}`}>
+        <div class={`swipe-bg ${right!.tone} right ${dx < -g.current.width * FULL ? "armed" : ""}`}>
           <button type="button" style={{ width: `${Math.max(OPEN, -dx)}px` }} onClick={() => { setDx(0); setOpenId(null); right!.run(); }}>{right!.label}</button>
         </div>
       )}
