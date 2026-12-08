@@ -40,7 +40,8 @@ export function MonthView({ store }: { store: Store }) {
   const projected = balanceByMonth(data, month, month, acc)[0]?.balance ?? 0;
   const now = currentBalance(data, acc);
   // faturas em aberto (compras já feitas no cartão que ainda vão sair da conta)
-  const cardDebt = acc ? 0 : -data.accounts.filter((a) => data.cards.has(a.id)).reduce((s, a) => s + currentBalance(data, a.id), 0) || 0;
+  // prévia: faturas do próximo mês inteiras (compras feitas + parcelas e recorrentes já agendados no ciclo)
+  const nextBills = acc ? 0 : data.accounts.filter((a) => data.cards.has(a.id)).reduce((s, a) => s + (bill(data, a, addMonths(month, 1))?.remaining ?? 0), 0);
   const isCurrent = month === thisMonth();
   const accObj = acc ? data.accounts.find((a) => a.id === acc) : undefined;
   const cardAcc = accObj && data.cards.has(accObj.id) && accObj.closingDay && accObj.dueDay ? accObj : undefined;
@@ -172,7 +173,7 @@ export function MonthView({ store }: { store: Store }) {
             <span class="tile-head"><span class="tile-icon out"><Icon name="up" /></span>Falta pagar</span>
             <b class="num">{moneyCompact(toPay)}</b>
             <small>{toPay === 0 ? (tot.expense ? "✓ tudo pago" : "nenhuma") : `${plural(pendingExp - pendingBills, "conta", "contas", pendingBills ? "fatura" : "", pendingBills ? "faturas" : "", pendingBills)}${overdueExp ? ` · ${overdueExp} vencida${overdueExp > 1 ? "s" : ""}` : ""}`}</small>
-            {isCurrent && !acc && cardDebt - tot.bills >= 100 && <small class="tile-next">+ {moneyCompact(cardDebt - tot.bills)} em {monthShort(addMonths(month, 1)).slice(0, 3)}</small>}
+            {isCurrent && !acc && nextBills >= 100 && <small class="tile-next">{monthShort(addMonths(month, 1)).slice(0, 3)}: {moneyCompact(nextBills)} prev.</small>}
           </button>
         </div>
         {tot.expense > 0 && (
