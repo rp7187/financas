@@ -68,7 +68,7 @@ export function SwipeRow({ id, openId, setOpenId, left, right, children, tag = "
     if (s.lock !== "h") return;
     setDrag(false);
     if (dx > TRIGGER && left) { setDx(0); setOpenId(null); left.run(); }
-    else if (dx < -s.width * FULL && right) { setDx(-s.width); setOpenId(null); setTimeout(() => right.run(), 160); }
+    else if (dx < -s.width * FULL && right) { setDx(-s.width); setOpenId(null); setTimeout(() => { right.run(); setDx(0); }, 160); }
     else if (dx < -TRIGGER / 2 && right) { setDx(-OPEN); setOpenId(id); }
     else { setDx(0); if (isOpen) setOpenId(null); }
   };
