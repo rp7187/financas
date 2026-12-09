@@ -120,6 +120,7 @@ export type Txn = Base & {
   noStats?: boolean; // fora das estatísticas (Painel e Relatórios); continua no saldo
   tags?: string[]; // etiquetas livres (ex.: motivo); ausente = nenhuma
   unusual?: boolean; // gasto extraordinário: fora da média de variáveis (projeções); continua nas análises
+  paidBy?: string; // quem pagou (ex.: "Rafa", "Lari"); ausente = não informado
 };
 
 /** Recorrente mensal: gera um lançamento previsto por mês (sem gravar nada até ser confirmado/ajustado). */
@@ -137,6 +138,7 @@ export type Rule = Base & {
   vehicleId?: string;
   noStats?: boolean;
   tags?: string[];
+  paidBy?: string;
 };
 
 /** Parcelamento: total dividido em `count` parcelas mensais (cada parcela é um Txn com planId). */
@@ -155,6 +157,7 @@ export type Plan = Base & {
   vehicleId?: string;
   noStats?: boolean;
   tags?: string[];
+  paidBy?: string;
 };
 
 /** Veículo: para associar custos (opcional nas despesas), como os imóveis. */
@@ -189,6 +192,8 @@ export type Prefs = Base & {
   varFixed?: number;
   /** Modo automático: despesas avulsas acima deste valor ficam fora da média (centavos; 0 = sem limite; ausente = padrão). */
   varLimit?: number;
+  /** Pessoas que pagam despesas deste espaço ("Quem pagou" no lançamento). */
+  people?: string[];
 };
 export const PREFS_ID = "prefs";
 /** Limite padrão para gasto pontual na média de variáveis: R$ 1.000. */

@@ -2,7 +2,9 @@ import { useState } from "preact/hooks";
 import type { Store } from "../app";
 import { addMonths, addMonthsToDate, dayMonth, monthLong, monthOf, thisMonth, todayISO } from "../dates";
 import { allTags, bill, billMonthOf, varLimitOf, type Item } from "../engine";
-import { isCard, isInvestAccount, money, splitInstallments, uid, type Account, type Flow, type Plan, type Rule, type Txn } from "../model";
+import { PREFS_ID, isCard, isInvestAccount, money, splitInstallments, uid, type Account, type Flow, type Plan, type Prefs, type Rule, type Txn } from "../model";
+import * as spaces from "../spaces";
+import { isCasa } from "../spaces";
 import { MoneyInput, Sheet } from "./sheet";
 import { Icon } from "./icons";
 import { TagInput, withPending } from "./tag-input";
@@ -47,6 +49,11 @@ export function TxnSheet({ store, target, onClose }: { store: Store; target: Ite
   const [unusual, setUnusual] = useState(!!t?.unusual);
   const [tags, setTags] = useState<string[]>(t?.tags ?? draft?.tags ?? []);
   const [tagText, setTagText] = useState("");
+  // Quem pagou (só na Casa): lançamento novo já vem com a última pessoa escolhida neste aparelho
+  const payers = isCasa();
+  const [paidBy, setPaidBy] = useState(t?.paidBy ?? (isNew && payers ? spaces.lastPayer() : ""));
+  const [newPayer, setNewPayer] = useState<string | null>(null);
+  const people = [...new Set([...(data.prefs?.people ?? []), ...data.txns.map((x) => x.paidBy ?? "").filter(Boolean), ...(paidBy ? [paidBy] : [])])];
   const [knownTags] = useState(() => allTags(data));
   const finalTags = () => { const v = withPending(tags, tagText, knownTags); return v.length ? v : undefined; };
   const [toAccountId, setToAccountId] = useState(t?.toAccountId ?? draft?.toAccountId ?? accounts.find((a) => a.id !== defaultAccount && !isCard(a))?.id ?? "");
@@ -135,6 +142,7 @@ export function TxnSheet({ store, target, onClose }: { store: Store; target: Ite
     noStats: type !== "transfer" && noStats ? true : undefined,
     unusual: canUnusual && unusual ? true : undefined,
     tags: finalTags(),
+    paidBy: payers && type === "expense" && paidBy ? paidBy : undefined,
   });
 
   async function submit(e: Event) {
@@ -142,6 +150,11 @@ export function TxnSheet({ store, target, onClose }: { store: Store; target: Ite
     const err = validate();
     if (err) return setError(err);
     const b = base();
+    if (b.paidBy) {
+      spaces.setLastPayer(b.paidBy);
+      const known = data.prefs?.people ?? [];
+      if (!known.includes(b.paidBy)) await store.put([{ ...(data.prefs ?? { id: PREFS_ID, t: "prefs", updatedAt: 0 }), people: [...known, b.paidBy] } as Prefs]);
+    }
 
     if (isNew) {
       if (type === "transfer" || repeat === "once") {
@@ -150,7 +163,7 @@ export function TxnSheet({ store, target, onClose }: { store: Store; target: Ite
         const rule: Rule = {
           id: uid(), t: "rule", updatedAt: 0, type: type as Flow, amount, description: b.description, categoryId, accountId,
           day: Number(date.slice(8, 10)), startMonth: monthOf(date), ...(endMonth ? { endMonth } : {}),
-          ...(b.propertyId ? { propertyId: b.propertyId } : {}), ...(b.vehicleId ? { vehicleId: b.vehicleId } : {}), ...(b.noStats ? { noStats: true } : {}), ...(b.tags ? { tags: b.tags } : {}),
+          ...(b.propertyId ? { propertyId: b.propertyId } : {}), ...(b.vehicleId ? { vehicleId: b.vehicleId } : {}), ...(b.noStats ? { noStats: true } : {}), ...(b.tags ? { tags: b.tags } : {}), ...(b.paidBy ? { paidBy: b.paidBy } : {}),
         };
         const recs: (Rule | Txn)[] = [rule];
         // 1º mês já pago/recebido: grava o lançamento confirmado desse mês.
@@ -158,7 +171,7 @@ export function TxnSheet({ store, target, onClose }: { store: Store; target: Ite
         await store.put(recs);
       } else {
         const shape = planShape();
-        const plan: Plan = { id: uid(), t: "plan", updatedAt: 0, type: type as Flow, total: amount, count: n, description: b.description, categoryId, accountId, firstDate: date, ...(shape.every ? { every: shape.every } : {}), ...(shape.dates ? { dates: shape.dates } : {}), ...(b.propertyId ? { propertyId: b.propertyId } : {}), ...(b.vehicleId ? { vehicleId: b.vehicleId } : {}), ...(b.noStats ? { noStats: true } : {}), ...(b.tags ? { tags: b.tags } : {}) };
+        const plan: Plan = { id: uid(), t: "plan", updatedAt: 0, type: type as Flow, total: amount, count: n, description: b.description, categoryId, accountId, firstDate: date, ...(shape.every ? { every: shape.every } : {}), ...(shape.dates ? { dates: shape.dates } : {}), ...(b.propertyId ? { propertyId: b.propertyId } : {}), ...(b.vehicleId ? { vehicleId: b.vehicleId } : {}), ...(b.noStats ? { noStats: true } : {}), ...(b.tags ? { tags: b.tags } : {}), ...(b.paidBy ? { paidBy: b.paidBy } : {}) };
         const today = todayISO();
         const parts = splitInstallments(amount, n).map((v, i): Txn => {
           const d = schedule[i];
@@ -175,7 +188,7 @@ export function TxnSheet({ store, target, onClose }: { store: Store; target: Ite
       const m = item!.txn.ruleMonth!;
       const next: Omit<Rule, "id" | "startMonth" | "endMonth" | "updatedAt" | "t"> = {
         type: type as Flow, amount, description: b.description, categoryId, accountId, day: Number(date.slice(8, 10)),
-        propertyId: b.propertyId, vehicleId: b.vehicleId, noStats: b.noStats, tags: b.tags,
+        propertyId: b.propertyId, vehicleId: b.vehicleId, noStats: b.noStats, tags: b.tags, paidBy: b.paidBy,
       };
       const recs: (Rule | Txn)[] = [];
       if (m === r.startMonth) {
@@ -431,6 +444,25 @@ export function TxnSheet({ store, target, onClose }: { store: Store; target: Ite
         <span class="label">Tags (opcional)</span>
         <TagInput value={tags} onChange={setTags} text={tagText} onText={setTagText} known={knownTags} />
       </div>
+
+      {payers && type === "expense" && (
+        <div class="field">
+          <span class="label">Quem pagou</span>
+          <div class="chips">
+            {people.map((n) => (
+              <button key={n} type="button" class={`chip ${paidBy === n ? "on" : ""}`} aria-pressed={paidBy === n} onClick={() => setPaidBy(paidBy === n ? "" : n)}>{n}</button>
+            ))}
+            {newPayer == null ? (
+              <button type="button" class="chip add" onClick={() => setNewPayer("")}>+ pessoa</button>
+            ) : (
+              <input type="text" class="chip-input" value={newPayer} placeholder="Nome (ex.: Rafa)" maxLength={20} autoFocus
+                onInput={(e) => setNewPayer(e.currentTarget.value)}
+                onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); } }}
+                onBlur={() => { const n = (newPayer ?? "").trim(); if (n) setPaidBy(n); setNewPayer(null); }} />
+            )}
+          </div>
+        </div>
+      )}
 
       {!onCard && !allPlan && (
         <label class="toggle">

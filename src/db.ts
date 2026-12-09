@@ -1,4 +1,5 @@
 import type { Rec } from "./model";
+import { currentId, dbNameOf } from "./spaces";
 
 /**
  * Armazenamento local (IndexedDB). Um store único com todos os registros (contas, categorias,
@@ -6,7 +7,8 @@ import type { Rec } from "./model";
  */
 // ATENÇÃO: os dados dos aparelhos dependem destes nomes. Não renomear; mudanças de estrutura só com
 // nova versão + migração em onupgradeneeded, sem apagar registros (ver CLAUDE.md).
-const DB_NAME = "financas";
+// Banco do espaço aberto (spaces.ts): a Casa usa "financas", o nome de sempre; outros espaços, "financas-<id>".
+const DB_NAME = dbNameOf(currentId());
 const STORE = "records";
 const META = "meta";
 

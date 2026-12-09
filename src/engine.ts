@@ -158,6 +158,7 @@ export function virtualTxn(r: Rule, month: string, onCard = false): Txn {
     ...(r.vehicleId ? { vehicleId: r.vehicleId } : {}),
     ...(r.noStats ? { noStats: true } : {}),
     ...(r.tags?.length ? { tags: r.tags } : {}),
+    ...(r.paidBy ? { paidBy: r.paidBy } : {}),
   };
 }
 

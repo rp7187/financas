@@ -8,6 +8,7 @@
  * - O que mudou neste aparelho fica numa lista de pendentes (meta "syncDirty") até o servidor confirmar.
  */
 import * as db from "./db";
+import * as spaces from "./spaces";
 import { isRec, type Rec } from "./model";
 import { SUPABASE_KEY, SUPABASE_URL } from "./sync-config";
 
@@ -294,6 +295,7 @@ export async function initSync(h: NonNullable<typeof handlers>) {
 async function start(c: Config) {
   config = c;
   await db.setMeta(META_CONFIG, c);
+  spaces.updateSpace(spaces.currentId(), { fid: c.familyId });
   setState({ status: "idle", familyId: c.familyId, error: undefined });
   listen();
   connectRealtime();
@@ -312,11 +314,8 @@ export async function createFamily() {
   if (state.status === "error") throw new Error(state.error);
 }
 
-/** Lê "#familia=<id>.<chave>" de um link de convite (ou do próprio trecho). */
-export function parseInvite(text: string): { familyId: string; key: string } | null {
-  const m = text.trim().match(/familia=([0-9a-f-]{36})\.([A-Za-z0-9_-]{43})/i);
-  return m ? { familyId: m[1].toLowerCase(), key: m[2] } : null;
-}
+/** Lê um link de convite: "#familia=…" (Casa) ou "#espaco=…" (outro espaço) — ver spaces.ts. */
+export const parseInvite = spaces.parseAnyInvite;
 
 /**
  * Entra numa família: os dados da família prevalecem; o que só existe neste aparelho é acrescentado à família.
@@ -324,7 +323,9 @@ export function parseInvite(text: string): { familyId: string; key: string } | n
 export async function joinFamily(invite: string) {
   const inv = parseInvite(invite);
   if (!inv) throw new Error("Link de convite inválido.");
-  const c: Config = { ...inv, lastRev: 0, lastFull: Date.now() };
+  // Convite de outro espaço: abre (ou cria) esse espaço e entra lá — nunca mistura com os dados daqui.
+  if (spaces.routeInvite(inv)) return;
+  const c: Config = { familyId: inv.familyId, key: inv.key, lastRev: 0, lastFull: Date.now() };
   setState({ status: "syncing" });
   let pulled: { recs: Rec[]; maxRev: number };
   try {
@@ -366,7 +367,7 @@ export async function joinFromClipboard() {
 
 export function inviteLink(): string | null {
   if (!config) return null;
-  return `${location.origin}${location.pathname}#familia=${config.familyId}.${config.key}`;
+  return spaces.inviteFor(config.familyId, config.key);
 }
 
 /** Para de sincronizar neste aparelho (os dados locais ficam). `deleteCloud` apaga a família da nuvem. */
@@ -378,5 +379,6 @@ export async function leaveFamily(deleteCloud = false) {
   dirty = new Set();
   await db.setMeta(META_CONFIG, null);
   await db.setMeta(META_DIRTY, []);
+  spaces.updateSpace(spaces.currentId(), { fid: undefined });
   setState({ status: "off", familyId: undefined, lastSync: undefined, error: undefined });
 }

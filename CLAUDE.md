@@ -71,6 +71,13 @@ chave e o servidor guarda só o SHA-256 dela; as tabelas não são acessíveis p
 - Mudança no schema do servidor: editar `supabase/schema.sql` mantendo-o reexecutável e avisar o usuário
   para rodá-lo no SQL Editor (não há acesso de administrador ao banco pelo app).
 
+## Espaços (`src/spaces.ts`)
+- Cada espaço = um banco IndexedDB próprio + sua própria família/chave na sync. **Casa = banco "financas"** (o de sempre; nunca renomear). Outros: "financas-<id>".
+- Lista de espaços e espaço aberto ficam no localStorage do aparelho; trocar de espaço recarrega o app (db/sync são singletons).
+- Convites: Casa `#familia=<id>.<chave>` (formato antigo); outros espaços `#espaco=<id>.<chave>.<nome b64url>` (versões antigas ignoram). `routeInvite` leva o convite ao espaço certo — nunca juntar dados de espaços diferentes.
+- Ids gerados sem `crypto.randomUUID` no que roda no teste local (http não é contexto seguro no Safari).
+- "Quem pagou": `paidBy` (opcional) em txn/rule/plan, só na Casa; nomes em `prefs.people`.
+
 ## Publicação
 
 Push na `main` → GitHub Actions publica no GitHub Pages.

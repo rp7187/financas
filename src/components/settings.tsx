@@ -6,7 +6,9 @@ import { byProperty, byVehicle, statsItems } from "../engine";
 import { PROPERTY_KIND, VEHICLE_KIND, colorOf, isInvestment, isRec, money, type Flow } from "../model";
 import { Icon } from "./icons";
 import { FamilySync } from "./family-sync";
+import { SpacesSettings } from "./spaces-settings";
 import { variableNote } from "./variable-sheet";
+import { current, isCasa } from "../spaces";
 import { getTheme, setTheme, type Theme } from "../theme";
 
 export function Settings({ store }: { store: Store }) {
@@ -67,6 +69,9 @@ export function Settings({ store }: { store: Store }) {
         <button type="button" class="back-btn" onClick={() => store.go(store.from === "settings" ? "month" : store.from)}><Icon name="chevL" />Voltar</button>
         <h1>Ajustes</h1>
       </header>
+
+      <p class="section-label">Espaços</p>
+      <SpacesSettings store={store} />
 
       <p class="section-label">Imóveis</p>
       <ul class="ios-list">
@@ -140,7 +145,7 @@ export function Settings({ store }: { store: Store }) {
         </li>
       </ul>
 
-      <p class="section-label">Família e sincronização</p>
+      <p class="section-label">{isCasa() ? "Família e sincronização" : `Sincronização · ${current().name}`}</p>
       <FamilySync store={store} />
 
       <p class="section-label">Backup</p>

@@ -19,6 +19,7 @@ import { BillSheet } from "./components/bill-sheet";
 import { Icon, type IconName } from "./components/icons";
 import { Investments, ValuationSheet } from "./components/investments";
 import * as sync from "./sync";
+import * as spaces from "./spaces";
 
 export type Store = {
   records: Rec[];
@@ -129,15 +130,23 @@ async function migrateDefaults(rs: Rec[], version: number): Promise<Rec[]> {
   return [...byId.values()];
 }
 
-/** Convite no endereço (#familia=…): oferece entrar e tira a chave da barra de endereço. */
+/**
+ * Convite no endereço (#familia=… da Casa ou #espaco=… de outro espaço): oferece entrar e tira a chave da
+ * barra de endereço. Convite de outro espaço abre (ou cria) aquele espaço — nunca mistura os dados.
+ */
 function handleInvite() {
   const invite = sync.parseInvite(location.hash);
   if (!invite) return;
   history.replaceState(null, "", location.pathname + location.search);
-  if (sync.getState().status !== "off") return alert("Este aparelho já sincroniza com uma família.");
-  if (confirm("Entrar na família deste convite? Os dados da família serão trazidos para este aparelho (o que só existe aqui é acrescentado).")) {
-    sync.joinFamily(`familia=${invite.familyId}.${invite.key}`).catch((e) => alert(e instanceof Error ? e.message : String(e)));
+  const here = invite.space ? spaces.current().fid === invite.familyId : spaces.isCasa();
+  if (here && sync.getState().status !== "off") {
+    if (sync.getState().familyId !== invite.familyId) alert("Este espaço já sincroniza com outra família.");
+    return;
   }
+  const ask = invite.space
+    ? `Abrir o espaço “${invite.space.name}” neste aparelho? Ele fica separado da Casa e dos outros espaços.`
+    : "Entrar na família (Casa) deste convite? Os dados da família serão trazidos para este aparelho (o que só existe aqui na Casa é acrescentado).";
+  if (confirm(ask)) sync.joinFamily(spaces.inviteText(invite)).catch((e) => alert(e instanceof Error ? e.message : String(e)));
 }
 
 export function App() {
@@ -160,6 +169,7 @@ export function App() {
 
   useEffect(() => {
     (async () => {
+      await spaces.recoverSpaces();
       let rs = await db.getAll();
       // Dados iniciais (categorias sugeridas + conta principal, ids fixos — ver defaults.ts).
       // 1º uso: tudo. Versões novas: só os padrões que ainda não existem neste aparelho.
@@ -181,6 +191,18 @@ export function App() {
         onState: setSyncState,
       });
       // Link de convite aberto no navegador (#familia=…), ao abrir ou com o app já aberto.
+      // Convite que trocou de espaço (ver spaces.routeInvite): aplica aqui, já confirmado.
+      const pending = spaces.takePending();
+      if (pending && sync.getState().status === "off") {
+        sync.joinFamily(spaces.inviteText(pending)).catch(async (e) => {
+          const msg = e instanceof Error ? e.message : String(e);
+          // espaço criado só para este convite e que ficou vazio: oferece desfazer
+          if (pending.space && !spaces.isCasa() && !rs.some((r) => r.t === "txn") && confirm(`${msg}\n\nRemover o espaço “${spaces.current().name}” que foi criado para este convite?`)) {
+            await spaces.removeSpace(spaces.currentId());
+            spaces.switchTo(spaces.CASA);
+          } else if (!pending.space || spaces.isCasa()) alert(msg);
+        });
+      }
       handleInvite();
       window.addEventListener("hashchange", handleInvite);
     })().catch((e) => setError(String(e)));

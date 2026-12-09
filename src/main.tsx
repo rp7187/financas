@@ -2,8 +2,11 @@ import { render } from "preact";
 import { App } from "./app";
 import "./styles.css";
 import { applyTheme } from "./theme";
+import { isCasa } from "./spaces";
 
 applyTheme(); // tema escolhido em Ajustes (antes de desenhar, para não piscar)
+// Espaço pessoal tem outra cor no destaque: difícil lançar no espaço errado sem perceber.
+document.documentElement.dataset.space = isCasa() ? "casa" : "pessoal";
 
 render(<App />, document.getElementById("app")!);
 

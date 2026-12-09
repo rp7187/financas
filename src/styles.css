@@ -1231,3 +1231,22 @@ label.toggle.fut-toggle { display: flex; cursor: pointer; }
 /* deslizar para a esquerda: tirar/devolver das análises */
 .swipe-bg.stats { background: var(--brand); justify-content: flex-end; }
 .swipe-bg.right button { height: 100%; min-width: 88px; border: 0; background: none; color: #fff; font-weight: 650; font-size: 13px; line-height: 1.2; padding: 0 10px; cursor: pointer; }
+
+/* ---------- Espaços (Casa / Pessoal) ---------- */
+.head-title { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
+.space-bar { display: flex; margin: 0 2px -4px; }
+.space-bar:empty { display: none; }
+.space-chip { position: relative; display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px 5px 9px; border-radius: 999px; background: var(--surface); box-shadow: var(--shadow); font-size: 13px; font-weight: 600; color: var(--text); cursor: pointer; }
+.space-chip svg { width: 14px; height: 14px; color: var(--muted); }
+.space-chip select { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; font-size: 16px; }
+.space-chip.personal { background: #5b3f63; color: #fff; }
+.space-chip.personal svg { color: rgb(255 255 255 / 0.75); }
+:root[data-space="pessoal"] { --hero: linear-gradient(150deg, #3b2742 0%, #5b3f63 100%); }
+.space-list .ios-row .val { color: var(--brand); }
+
+.pill.who { background: color-mix(in srgb, #5b3f63 12%, var(--surface)); color: #6d4a77; }
+:root[data-theme="dark"] .pill.who { color: #c9a6d4; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .pill.who { color: #c9a6d4; } }
+.chip-input { width: 150px; padding: 6px 12px; border-radius: 999px; font-size: 15px; min-height: 0; }
+.space-new { display: flex; gap: 8px; align-items: center; padding: 10px 16px 14px; }
+.space-new input { flex: 1; min-width: 0; }

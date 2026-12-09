@@ -2,6 +2,7 @@ import { useState } from "preact/hooks";
 import type { Store } from "../app";
 import * as sync from "../sync";
 import { Icon } from "./icons";
+import { isCasa } from "../spaces";
 
 const ago = (t?: number) => {
   if (!t) return "";
@@ -23,6 +24,7 @@ export function FamilySync({ store }: { store: Store }) {
     try { await fn(); if (ok) setMsg(ok); } catch (e) { setMsg(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); }
   };
 
+  const casa = isCasa();
   if (st.status === "off") {
     return (
       <>
@@ -42,12 +44,12 @@ export function FamilySync({ store }: { store: Store }) {
           </li>
           <li>
             <button type="button" class="ios-row" disabled={busy} onClick={() => {
-              if (confirm("Criar a família com os dados deste aparelho? Eles serão criptografados aqui e guardados na nuvem; depois você convida os outros aparelhos.")) {
+              if (confirm(casa ? "Criar a família com os dados deste aparelho? Eles serão criptografados aqui e guardados na nuvem; depois você convida os outros aparelhos." : "Sincronizar este espaço? Os dados dele serão criptografados aqui, com uma chave só deste espaço, e guardados na nuvem.")) {
                 run(sync.createFamily, "Família criada! Agora copie o link de convite e abra nos outros aparelhos.");
               }
             }}>
               <span class="ic"><Icon name="cloud" /></span>
-              <span class="grow"><span>Criar família</span><small>Comece por aqui no aparelho que já tem os dados.</small></span>
+              <span class="grow"><span>{casa ? "Criar família" : "Sincronizar este espaço"}</span><small>{casa ? "Comece por aqui no aparelho que já tem os dados." : "Guarda este espaço criptografado na nuvem, com chave própria (a Casa não vê). Depois convide só os seus aparelhos."}</small></span>
               <Icon name="chevR" class="chev" />
             </button>
           </li>
@@ -69,7 +71,7 @@ export function FamilySync({ store }: { store: Store }) {
             <p class="muted small">Os dados da família são trazidos para este aparelho; o que só existe aqui é acrescentado à família.</p>
           </section>
         )}
-        <p class="muted small family-note">Sincroniza Mac e iPhones da família. Tudo é criptografado no aparelho antes de ir para a nuvem: nem o servidor consegue ler.</p>
+        <p class="muted small family-note">{casa ? "Sincroniza Mac e iPhones da família." : "Sincroniza este espaço entre os seus aparelhos — é separado da Casa."} Tudo é criptografado no aparelho antes de ir para a nuvem: nem o servidor consegue ler.</p>
         {msg && <p class="note" role="status">{msg}</p>}
       </>
     );
@@ -93,11 +95,11 @@ export function FamilySync({ store }: { store: Store }) {
         </li>
         <li>
           <button type="button" class="ios-row" onClick={async () => {
-            if (navigator.share) { try { await navigator.share({ title: "Convite — Finanças da família", url: link }); return; } catch { /* cancelado */ } }
+            if (navigator.share) { try { await navigator.share({ title: casa ? "Convite — Finanças da família" : "Convite — espaço pessoal", url: link }); return; } catch { /* cancelado */ } }
             try { await navigator.clipboard.writeText(link); setMsg("Link de convite copiado."); } catch { setShowLink(true); }
           }}>
             <span class="ic"><Icon name="upload" /></span>
-            <span class="grow"><span>Convidar outro aparelho</span><small>Envie o link para o seu Mac, iPhone ou para a família.</small></span>
+            <span class="grow"><span>Convidar outro aparelho</span><small>{casa ? "Envie o link para o seu Mac, iPhone ou para a família." : "Só para os SEUS aparelhos: quem tiver este link vê este espaço."}</small></span>
             <Icon name="chevR" class="chev" />
           </button>
         </li>
@@ -145,7 +147,7 @@ export function JoinBanner({ store }: { store: Store }) {
   const [hidden, setHidden] = useState(() => { try { return localStorage.getItem(DISMISS) === "1"; } catch { return false; } });
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
-  if (hidden || store.sync.status !== "off" || !sync.isStandalone()) return null;
+  if (hidden || store.sync.status !== "off" || !sync.isStandalone() || !isCasa()) return null;
   return (
     <div class="join-banner" role="region" aria-label="Sincronizar com a família">
       <p><b>Sincronizar com a família?</b> Este app da tela de início tem dados separados do Safari. Copie o link de convite

@@ -4,6 +4,7 @@ import type { Store } from "../app";
 import { addMonths, dayLabel, dayMonth, monthLong, monthShort, thisMonth, todayISO } from "../dates";
 import { balanceByMonth, bill, cardFutureCharges, currentBalance, effect, monthItems, monthTotals, type Item } from "../engine";
 import { JoinBanner } from "./family-sync";
+import { SpacePicker } from "./page-head";
 import { variableNote } from "./variable-sheet";
 import { MonthCategories } from "./month-categories";
 import { SwipeRow, UndoToast, type SwipeAction } from "./swipe";
@@ -133,6 +134,7 @@ export function MonthView({ store }: { store: Store }) {
 
   return (
     <>
+      <div class="space-bar"><SpacePicker store={store} /></div>
       <section class="hero">
         <div class="hero-nav">
           <button type="button" class="glass-btn" aria-label="Mês anterior" onClick={() => setMonth(addMonths(month, -1))}><Icon name="chevL" /></button>
@@ -368,7 +370,7 @@ function Row({ store, it, accountId, onToggle }: { store: Store; it: Item; accou
         <span class="what">
           <span class="desc">{t.description}</span>
           <span class="sub">{sub}{extra ? ` · ${extra}` : ""}</span>
-          {(t.noStats || !!t.tags?.length) && <span class="row-tags">{t.noStats && <span class="pill">fora das análises</span>}<TagPills tags={t.tags} /></span>}
+          {(t.noStats || !!t.tags?.length || !!t.paidBy) && <span class="row-tags">{t.paidBy && <span class="pill who">{t.paidBy} pagou</span>}{t.noStats && <span class="pill">fora das análises</span>}<TagPills tags={t.tags} /></span>}
         </span>
         <span class="right">
           <span class={`amount num ${b ? "expense" : t.type}`}>{b ? "−" : sign}{money(t.amount)}</span>
